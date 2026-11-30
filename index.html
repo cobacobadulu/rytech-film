@@ -12,92 +12,155 @@
         }
 
         body {
-    margin: 0;
-    min-height: 100vh;
-    background: #000 url("background.png") center center / cover no-repeat fixed;
-    color: #fff;
-    font-family: Arial, sans-serif;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-}
-
-        .container {
-            width: 100%;
-            max-width: 400px;
+            margin: 0;
+            min-height: 100vh;
+            background: #000 url("background.png") center top / 100% auto no-repeat fixed;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            padding: 0 0 40px;
         }
 
+        /* CONTAINER */
+
+        .container {
+            width: 80%;
+            max-width: 600px;
+            margin: 40px auto 0;
+        }
+
+        /* HEADER */
+
         h3 {
-            font-size: 13px;
+            font-size: 16px;
             font-weight: 600;
             letter-spacing: 1.5px;
-            margin-bottom: 18px;
+            margin: 0 0 24px;
+            color: #fff;
         }
 
         hr {
             border: 0;
-            border-top: 1px solid #333;
-            margin-bottom: 20px;
+            border-top: 1px solid rgba(0,0,0,0.7);
+            margin: 0 0 28px;
         }
 
-.notification {
-    background: #202124;
-    border-radius: 20px;
-    padding: 30px;
-    margin-bottom: 20px;
-    min-height: 180px;
-    width: 100%;
-    box-sizing: border-box;
-    box-shadow: 0 8px 30px rgba(0,0,0,0.4);
-}
+        /* NOTIFICATION CARD */
 
-        .notifications {
-    width: 90%;
-    max-width: 520px;
-    margin: 70px auto 0;
-}
+        .notification {
+            background: #202124;
+            border-radius: 28px;
+            padding: 38px 42px;
+            margin-bottom: 28px;
+            width: 100%;
+            min-height: 0;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+        }
+
+        /* TOP HEADER */
 
         .top {
             display: flex;
             align-items: center;
-            gap: 8px;
-            color: #bbb;
-            font-size: 12px;
-            margin-bottom: 15px;
+            gap: 12px;
+            color: #bdbdbd;
+            font-size: 16px;
+            margin-bottom: 24px;
         }
 
+        /* APP ICON */
+
         .app-icon {
-            width: 25px;
-            height: 25px;
-            background: #333;
+            width: 36px;
+            height: 36px;
+            min-width: 36px;
+            background: #303134;
             border-radius: 50%;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 12px;
-            color: white;
+            font-size: 16px;
+            color: #fff;
         }
+
+        /* TITLE */
 
         h2 {
-            font-size: 17px;
-            line-height: 1.5;
-            font-weight: 600;
-            margin: 0 0 10px;
+            font-size: 23px;
+            line-height: 1.45;
+            font-weight: 700;
+            margin: 0 0 16px;
+            color: #fff;
         }
 
+        /* MESSAGE */
+
         .message {
-            font-size: 13px;
-            color: #ddd;
-            line-height: 1.6;
+            font-size: 18px;
+            color: #dedede;
+            line-height: 1.65;
             margin: 0;
         }
 
+        /* APP NAME */
+
         .name {
-            font-size: 12px;
+            font-size: 16px;
             color: #999;
-            margin-top: 12px;
+            margin-top: 20px;
             margin-bottom: 0;
+        }
+
+        /* MOBILE RESPONSIVE */
+
+        @media (max-width: 480px) {
+
+            .container {
+                width: 88%;
+                margin-top: 30px;
+            }
+
+            .notification {
+                padding: 26px 24px;
+                border-radius: 24px;
+                margin-bottom: 22px;
+            }
+
+            .top {
+                font-size: 14px;
+                gap: 10px;
+                margin-bottom: 20px;
+            }
+
+            .app-icon {
+                width: 32px;
+                height: 32px;
+                min-width: 32px;
+                font-size: 14px;
+            }
+
+            h2 {
+                font-size: 19px;
+                margin-bottom: 14px;
+            }
+
+            .message {
+                font-size: 16px;
+                line-height: 1.65;
+            }
+
+            .name {
+                font-size: 14px;
+                margin-top: 16px;
+            }
+
+            h3 {
+                font-size: 14px;
+                margin-bottom: 20px;
+            }
+
+            hr {
+                margin-bottom: 24px;
+            }
         }
 
     </style>
@@ -111,7 +174,7 @@
 
         <hr>
 
-        <!-- Notification 1 -->
+        <!-- NOTIFICATION 1 -->
 
         <div class="notification">
 
@@ -131,7 +194,7 @@
 
         </div>
 
-        <!-- Notification 2 -->
+        <!-- NOTIFICATION 2 -->
 
         <div class="notification">
 
@@ -150,7 +213,7 @@
 
         </div>
 
-        <!-- Notification 3 -->
+        <!-- NOTIFICATION 3 -->
 
         <div class="notification">
 
@@ -160,9 +223,9 @@
             </div>
 
             <p class="message">
-                Bagaimana hari ini? Ada cerita apa? Jangan lupa ucapin 
-                terima kasih untuk dirimu sendiri, meskipun hari ini
-                tak seindah yang kamu inginkan, seyumm yaa.
+                Bagaimana hari ini? Ada cerita apa? Jangan lupa ucapin
+                terima kasih untuk dirimu sendiri, meskipun hari ini tak
+                seindah yang kamu inginkan, seyumm yaa.
             </p>
 
             <p class="name">ryAI</p>
