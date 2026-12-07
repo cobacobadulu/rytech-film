@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Ebook Motion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800;900&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;font-family:Inter,system-ui,sans-serif;color:#111}
+.scene{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const CAPTURE = /capture=1/.test(location.search);
+const DURATION = 30;
+const stage = document.getElementById('stage');
+
+/* ---------- helper easing ---------- */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, d) => clamp((t - a) / d);
+const eo = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const eo5 = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const eio = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c = 1.70158, d = c + 1; return 1 + d * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+
+/* ---------- helper DOM ---------- */
+const fits = [];
+function A(parent, css, html) {
+  const e = document.createElement('div');
+  e.style.cssText = 'position:absolute;' + css;
+  if (html != null) e.innerHTML = html;
+  parent.appendChild(e);
+  return e;
+}
+// baris teks dengan mask (muncul naik dari bawah)
+function L(parent, css, html, max) {
+  const o = A(parent, 'overflow:hidden;white-space:nowrap;line-height:1.1;padding:0.02em 0 0.14em;' + css);
+  const i = document.createElement('span');
+  i.style.cssText = 'display:inline-block;will-change:transform;transform:translateY(120%)';
+  i.innerHTML = html;
+  o.appendChild(i);
+  if (max) fits.push([o, i, max]);
+  return i;
+}
+const up = (i, p) => { i.style.transform = 'translateY(' + ((1 - p) * 120) + '%)'; };
+const fadeUp = (e, p, dy) => { e.style.opacity = p; e.style.transform = 'translateY(' + ((1 - p) * (dy || 40)) + 'px)'; };
+function applyFits() {
+  fits.forEach(([o, i, max]) => {
+    let fs = parseFloat(getComputedStyle(o).fontSize);
+    while (i.offsetWidth > max && fs > 24) { fs -= 2; o.style.fontSize = fs + 'px'; }
+  });
+}
+const STAR = '<svg viewBox="0 0 100 100" width="100%" height="100%"><g stroke="COLOR" stroke-width="12" stroke-linecap="round"><line x1="50" y1="8" x2="50" y2="92"/><line x1="8" y1="50" x2="92" y2="50"/><line x1="20" y1="20" x2="80" y2="80"/><line x1="80" y1="20" x2="20" y2="80"/></g></svg>';
+const SERIF = "font-family:'Instrument Serif',Georgia,serif;font-style:italic;";
+const BIG = 'font-weight:900;letter-spacing:-0.05em;';
+
+/* ---------- scenes ---------- */
+const S = [];
+let img = null;
+function scene(start, bg, dir, build) {
+  const root = document.createElement('div');
+  root.className = 'scene';
+  root.style.background = bg;
+  stage.appendChild(root);
+  S.push({ start, root, dir, u: build(root) });
+}
+
+/* 1 · 0-3s · krem */
+scene(0, '#F2EFE6', null, (r) => {
+  const dot = A(r, 'left:0;top:0;width:120px;height:120px;border-radius:50%;background:#111');
+  const l1 = L(r, 'left:80px;top:700px;font-size:170px;' + BIG, 'Ebook', 920);
+  const l2 = L(r, 'left:80px;top:900px;font-size:170px;' + BIG, 'Trading', 920);
+  const l3 = L(r, 'left:80px;top:1100px;font-size:170px;color:#2B3AFF;' + BIG, 'Terlengkap', 920);
+  const bar = A(r, 'left:80px;top:1360px;height:14px;background:#111;width:0');
+  return (lt) => {
+    const pop = back(seg(lt, 0, 0.5)), mv = eio(seg(lt, 0.6, 0.8));
+    const x = 540 + (100 - 540) * mv, y = 960 + (560 - 960) * mv;
+    dot.style.transform = 'translate(' + (x - 60) + 'px,' + (y - 60) + 'px) scale(' + (pop * (1 - 0.5 * mv)) + ')';
+    up(l1, eo5(seg(lt, 0.7, 0.7)));
+    up(l2, eo5(seg(lt, 0.85, 0.7)));
+    up(l3, eo5(seg(lt, 1.0, 0.7)));
+    bar.style.width = (920 * eo(seg(lt, 1.5, 1))) + 'px';
+  };
+});
+
+/* 2 · 3-8s · biru + maskot */
+let cat = null;
+scene(3, '#2B3AFF', 'up', (r) => {
+  const c = A(r, 'left:520px;top:1240px;width:900px;height:900px;border-radius:50%;background:#FF5A2B');
+  cat = document.createElement('img');
+  cat.style.cssText = 'position:absolute;left:470px;top:1330px;width:560px;height:560px;object-fit:contain;opacity:0;display:none';
+  cat.onload = () => { cat.style.display = 'block'; };
+  cat.onerror = () => { cat.style.display = 'none'; };
+  r.appendChild(cat);
+  const a = L(r, 'left:80px;top:300px;font-size:250px;color:#fff;' + BIG, 'Kuasai', 920);
+  const b = L(r, 'left:80px;top:540px;font-size:250px;color:#fff;' + BIG, 'Dunia', 920);
+  const s1 = L(r, 'left:80px;top:860px;font-size:210px;color:#D7F23B;letter-spacing:-0.02em;' + SERIF, 'Trading', 920);
+  const s2 = L(r, 'left:80px;top:1070px;font-size:210px;color:#D7F23B;letter-spacing:-0.02em;' + SERIF, 'dari Nol', 920);
+  return (lt) => {
+    const k = eo5(seg(lt, 0.2, 1.1));
+    c.style.transform = 'translate(' + ((1 - k) * 300 + Math.sin(lt * 1.5) * 20) + 'px,' + ((1 - k) * 300) + 'px) scale(' + (0.4 + 0.6 * k) + ')';
+    const cp = back(seg(lt, 1.2, 0.8));
+    cat.style.opacity = clamp(seg(lt, 1.2, 0.2));
+    cat.style.transform = 'translateY(' + (Math.sin(lt * 3) * 14) + 'px) scale(' + cp + ') rotate(' + ((1 - cp) * -20 + Math.sin(lt * 2) * 3) + 'deg)';
+    up(a, eo5(seg(lt, 0.2, 0.8)));
+    up(b, eo5(seg(lt, 0.35, 0.8)));
+    up(s1, eo5(seg(lt, 0.9, 0.8)));
+    up(s2, eo5(seg(lt, 1.05, 0.8)));
+  };
+});
+
+/* 3 · 8-14s · lime · Daftar Isi */
+scene(8, '#D7F23B', 'left', (r) => {
+  const ttl = L(r, 'left:80px;top:130px;font-size:150px;' + BIG, 'Daftar Isi', 920);
+  const bab = [
+    'Pengenalan Trading &amp; Pasar Finansial',
+    'Analisis Teknikal Dasar',
+    'Manajemen Risiko &amp; Money Management',
+    'Analisis Fundamental &amp; Berita',
+    'Psikologi &amp; Mentalitas Trading',
+    'Tingkat Keberhasilan &amp; Realita Risiko'
+  ];
+  const rows = bab.map((t, i) => {
+    const c = A(r, 'left:80px;top:' + (400 + i * 210) + 'px;width:920px;height:190px;box-sizing:border-box;background:#111;border-radius:36px;display:flex;align-items:center;padding:0 36px;opacity:0');
+    c.innerHTML = '<div style="flex:none;width:84px;height:84px;border-radius:50%;background:#2a2a30;color:#D7F23B;font-size:42px;font-weight:900;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
+      '<div style="margin-left:30px"><div style="color:#fff;font-size:38px;font-weight:800;line-height:1.2">' + t + '</div>' +
+      '<div style="color:#9aa0ad;font-size:28px;font-weight:500;margin-top:8px">Bab ' + (i + 1) + ' • 12 Halaman</div></div>';
+    return { c, st: 0.9 + i * 0.45 };
+  });
+  const star = A(r, 'left:800px;top:90px;width:180px;height:180px', STAR.replace('COLOR', '#111'));
+  return (lt) => {
+    up(ttl, eo5(seg(lt, 0.2, 0.8)));
+    rows.forEach((o) => {
+      const k = eo5(seg(lt, o.st, 0.7));
+      o.c.style.opacity = clamp(k * 3);
+      o.c.style.transform = 'translateX(' + ((1 - k) * 1100) + 'px)';
+    });
+    star.style.transform = 'rotate(' + (lt * 80) + 'deg) scale(' + back(seg(lt, 0.3, 0.7)) + ')';
+  };
+});
+
+/* 4 · 14-18s · gelap */
+scene(14, '#0D0D10', 'up', (r) => {
+  const tag = A(r, 'left:80px;top:220px;font-size:38px;font-weight:600;color:#9aa0ad;opacity:0', 'Ebook Trading Terlengkap');
+  const f = 'font-size:150px;letter-spacing:-0.02em;' + SERIF;
+  const a = L(r, 'left:80px;top:520px;color:#fff;' + f, 'Semua dirangkum', 920);
+  const b = L(r, 'left:80px;top:740px;color:#fff;' + f, 'dalam bab', 920);
+  const c = L(r, 'left:80px;top:960px;color:#D7F23B;' + f, 'komprehensif.', 920);
+  const btn = A(r, 'left:80px;top:1300px;padding:34px 64px;border-radius:999px;background:#3B82F6;color:#fff;font-size:56px;font-weight:800;opacity:0;transform-origin:0 50%', 'Mulai Baca&nbsp;&nbsp;→');
+  return (lt) => {
+    fadeUp(tag, eo(seg(lt, 0.1, 0.6)), 20);
+    up(a, eo5(seg(lt, 0.4, 0.8)));
+    up(b, eo5(seg(lt, 0.65, 0.8)));
+    up(c, eo5(seg(lt, 0.9, 0.8)));
+    const p = back(seg(lt, 1.8, 0.6));
+    btn.style.opacity = clamp(seg(lt, 1.8, 0.2));
+    btn.style.transform = 'scale(' + (p * (1 + (lt > 2.4 ? 0.03 * Math.sin((lt - 2.4) * 6) : 0))) + ')';
+  };
+});
+
+/* 5 · 18-22.5s · oranye */
+scene(18, '#FF5A2B', 'left', (r) => {
+  const ph = A(r, 'left:260px;top:260px;width:560px;height:560px;border-radius:50%;border:16px solid #111;background:#111;overflow:hidden;box-sizing:border-box');
+  img = document.createElement('img');
+  img.src = 'https://trading-ebook.vercel.app/author.png';
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+  img.onerror = () => { img.style.display = 'none'; };
+  ph.appendChild(img);
+  const a = L(r, 'left:80px;top:900px;font-size:200px;' + BIG, 'Tentang', 920);
+  const b = L(r, 'left:80px;top:1100px;font-size:200px;color:#fff;' + BIG, 'Penulis', 920);
+  const p = A(r, 'left:80px;top:1400px;width:920px;font-size:44px;font-weight:600;line-height:1.3;opacity:0', 'Merasa ebook ini bermanfaat? Dukung penulis dengan kopi!');
+  const btn = A(r, 'left:80px;top:1620px;padding:34px 64px;border-radius:999px;background:#111;color:#fff;font-size:54px;font-weight:800;opacity:0;transform-origin:0 50%', 'Kopi');
+  return (lt) => {
+    ph.style.transform = 'scale(' + back(seg(lt, 0.15, 0.8)) + ')';
+    up(a, eo5(seg(lt, 0.6, 0.8)));
+    up(b, eo5(seg(lt, 0.75, 0.8)));
+    fadeUp(p, eo(seg(lt, 1.6, 0.6)), 30);
+    btn.style.opacity = clamp(seg(lt, 2.4, 0.2));
+    btn.style.transform = 'scale(' + back(seg(lt, 2.4, 0.6)) + ')';
+  };
+});
+
+/* 6 · 22.5-27.5s · krem · ryFX TRADES */
+scene(22.5, '#F2EFE6', 'up', (r) => {
+  const a = L(r, 'left:80px;top:300px;font-size:150px;' + BIG, 'Kunjungi', 920);
+  const b = L(r, 'left:80px;top:470px;font-size:300px;color:#2B3AFF;' + BIG, 'ryFX', 920);
+  const c = L(r, 'left:80px;top:830px;font-size:240px;' + BIG, 'TRADES', 920);
+  const btn = A(r, 'left:80px;top:1250px;padding:34px 64px;border-radius:999px;background:#3B82F6;color:#fff;font-size:52px;font-weight:800;opacity:0;transform-origin:0 50%', 'Kunjungi ryFX TRADES');
+  const star = A(r, 'left:650px;top:1480px;width:330px;height:330px', STAR.replace('COLOR', '#111'));
+  return (lt) => {
+    up(a, eo5(seg(lt, 0.3, 0.8)));
+    up(b, eo5(seg(lt, 0.45, 0.8)));
+    up(c, eo5(seg(lt, 0.6, 0.8)));
+    const p = back(seg(lt, 1.6, 0.6));
+    btn.style.opacity = clamp(seg(lt, 1.6, 0.2));
+    btn.style.transform = 'scale(' + (p * (1 + (lt > 2.2 ? 0.03 * Math.sin((lt - 2.2) * 6) : 0))) + ')';
+    star.style.transform = 'rotate(' + (lt * 80) + 'deg) scale(' + back(seg(lt, 0.3, 0.7)) + ')';
+  };
+});
+
+/* 7 · 27.5-30s · biru penutup */
+scene(27.5, '#2B3AFF', 'left', (r) => {
+  const t = A(r, 'left:80px;top:300px;font-size:40px;font-weight:600;color:#cfd4ff;opacity:0', 'Ebook Trading Terlengkap');
+  const a = L(r, 'left:80px;top:420px;font-size:330px;color:#fff;' + BIG, 'Mulai', 920);
+  const b = L(r, 'left:80px;top:730px;font-size:330px;color:#fff;' + BIG, 'Baca', 920);
+  const u = A(r, 'left:80px;top:1190px;font-size:52px;font-weight:800;color:#D7F23B;opacity:0', 'trading-ebook.vercel.app');
+  const star = A(r, 'left:640px;top:1380px;width:340px;height:340px', STAR.replace('COLOR', '#fff'));
+  const ft = A(r, 'left:80px;top:1800px;font-size:30px;font-weight:500;color:#cfd4ff;opacity:0', '© 2026 Trading Ebook. Hak cipta dilindungi.');
+  return (lt) => {
+    fadeUp(t, eo(seg(lt, 0.15, 0.4)), 20);
+    up(a, eo5(seg(lt, 0.2, 0.6)));
+    up(b, eo5(seg(lt, 0.35, 0.6)));
+    fadeUp(u, eo(seg(lt, 0.8, 0.4)), 20);
+    fadeUp(ft, eo(seg(lt, 1.0, 0.4)), 10);
+    star.style.transform = 'rotate(' + (lt * 80) + 'deg) scale(' + back(seg(lt, 0.2, 0.7)) + ')';
+  };
+});
+
+/* overlay: progress bar + fade out */
+const pb = A(stage, 'left:0;bottom:0;height:10px;width:0;background:#fff;mix-blend-mode:difference');
+const fo = A(stage, 'left:0;top:0;width:1080px;height:1920px;background:#000;opacity:0;pointer-events:none');
+
+function clipFor(d, p) {
+  if (d === 'up') return 'inset(' + ((1 - p) * 100) + '% 0 0 0)';
+  if (d === 'left') return 'inset(0 0 0 ' + ((1 - p) * 100) + '%)';
+  return 'none';
+}
+
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
+  S.forEach((s, i) => {
+    const next = S[i + 1];
+    const lt = t - s.start;
+    const hidden = lt < 0 || (next && t > next.start + 0.7);
+    s.root.style.display = hidden ? 'none' : 'block';
+    if (hidden) return;
+    const p = s.dir ? eio(lt / 0.6) : 1;
+    s.root.style.clipPath = (s.dir && p < 1) ? clipFor(s.dir, p) : 'none';
+    s.u(lt);
+  });
+  pb.style.width = (1080 * t / DURATION) + 'px';
+  fo.style.opacity = seg(t, 29.6, 0.4);
+}
+window.renderAt = renderAt;
+
+function fitStage() {
+  if (CAPTURE) { stage.style.transform = 'none'; return; }
+  const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+  stage.style.transform = 'scale(' + s + ')';
+  stage.style.left = ((innerWidth - 1080 * s) / 2) + 'px';
+  stage.style.top = ((innerHeight - 1920 * s) / 2) + 'px';
+}
+addEventListener('resize', fitStage);
+
+(async () => {
+  fitStage();
+  try {
+    await Promise.all([
+      document.fonts.load('900 100px Inter'),
+      document.fonts.load('800 40px Inter'),
+      document.fonts.load('600 40px Inter'),
+      document.fonts.load('500 40px Inter'),
+      document.fonts.load("italic 100px 'Instrument Serif'")
+    ]);
+    await document.fonts.ready;
+  } catch (e) {}
+  try {
+    const list = await (await fetch('/api/site-images')).json();
+    const hero = list.find((u) => !/author/i.test(u) && !/\.svg(\?|$)/i.test(u) && !/favicon|icon/i.test(u));
+    const auth = list.find((u) => /author/i.test(u));
+    if (auth) img.src = auth;
+    if (hero) cat.src = hero;
+  } catch (e) {}
+  await Promise.all([img, cat].map((im) => (!im || !im.src || im.complete) ? 0 : new Promise((res) => { im.addEventListener('load', res); im.addEventListener('error', res); setTimeout(res, 8000); })));
+  applyFits();
+  renderAt(0);
+  window.__ready = true;
+  if (!CAPTURE) {
+    const t0 = performance.now();
+    (function loop() { renderAt(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
+  }
+})();
+</script>
+</body>
+</html>
