@@ -3,38 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Website-to-Video Generator</title>
+<title>Motion Video Generator</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0f17;--card:#141b29;--line:#243049;--fg:#e8edf7;--mut:#8d9bb5;--acc:#22c55e}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:520px;padding:16px;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg)}
-h1{font-size:20px;margin:4px 0 2px}
-p.sub{margin:0 0 16px;color:var(--mut);font-size:13px;word-break:break-all}
+h1{font-size:20px;margin:4px 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
 .card h2{font-size:14px;margin:0 0 10px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
 button,a.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;font-size:16px;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;background:var(--acc);color:#04210f;margin-top:10px}
 button.sec{background:#26324b;color:var(--fg)}
 button:disabled{opacity:.5}
-.shots{display:flex;gap:8px}
-.shots figure{flex:1;margin:0;text-align:center;font-size:11px;color:var(--mut)}
-.shots img{width:100%;border-radius:8px;border:1px solid var(--line);display:block;margin-bottom:4px}
+iframe{display:block;width:62%;aspect-ratio:9/16;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#000}
 .bar{height:14px;background:#0b1220;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
 .bar>div{height:100%;width:0;background:var(--acc);transition:width .4s}
 #msg{font-size:13px;color:var(--mut);margin-top:8px;min-height:18px}
-#err{color:#f87171}
+#err{color:#f87171;font-size:13px}
 video{width:100%;border-radius:12px;background:#000;max-height:70vh}
 .hide{display:none}
 </style>
 </head>
 <body>
-<h1>Website-to-Video Generator</h1>
-<p class="sub" id="src">…</p>
+<h1>Motion Video Generator</h1>
 
 <div class="card">
-  <h2>1 · Preview website</h2>
-  <div id="pv" class="shots"></div>
-  <div id="pvinfo" style="font-size:12px;color:var(--mut);margin-top:8px"></div>
-  <button class="sec" id="btnPv">Muat Preview</button>
+  <h2>1 · Preview (live)</h2>
+  <iframe id="pv" src="/motion.html"></iframe>
+  <button class="sec" id="btnPv">Ulang Preview</button>
 </div>
 
 <div class="card">
@@ -63,18 +58,6 @@ async function api(url, opt) {
   return j;
 }
 
-async function loadPreview() {
-  $('btnPv').disabled = true; $('btnPv').textContent = 'Memuat website… (±20 detik)';
-  $('err').textContent = '';
-  try {
-    const d = await api('/api/preview', { method: 'POST' });
-    const labels = ['Atas', 'Tengah', 'Bawah'];
-    $('pv').innerHTML = d.shots.map((s, i) => `<figure><img src="${s}" alt=""><span>${labels[i]}</span></figure>`).join('');
-    $('pvinfo').textContent = `Tinggi halaman: ${d.pageHeight}px · akan di-scroll penuh dalam 30 detik.`;
-  } catch (e) { $('err').textContent = 'Preview gagal: ' + e.message; }
-  $('btnPv').disabled = false; $('btnPv').textContent = 'Muat Ulang Preview';
-}
-
 function showResult(id) {
   currentId = id;
   $('video').src = `/api/video/${id}?t=${Date.now()}`;
@@ -92,32 +75,29 @@ async function tick() {
     if (s.state === 'error') { stop(); $('err').textContent = 'Gagal: ' + s.message; }
   } catch (e) { /* abaikan gangguan sesaat */ }
 }
-function stop() { clearInterval(timer); timer = null; $('btnGen').disabled = false; $('btnPv').disabled = false; }
-function poll() { $('btnGen').disabled = true; $('btnPv').disabled = true; clearInterval(timer); timer = setInterval(tick, 1000); tick(); }
+function stop() { clearInterval(timer); timer = null; $('btnGen').disabled = false; }
+function poll() { $('btnGen').disabled = true; clearInterval(timer); timer = setInterval(tick, 1000); tick(); }
 
 $('btnGen').onclick = async () => {
   $('err').textContent = ''; $('result').classList.add('hide'); $('fill').style.width = '0%';
   try { await api('/api/generate', { method: 'POST' }); poll(); }
   catch (e) { $('err').textContent = e.message; }
 };
-$('btnPv').onclick = loadPreview;
+$('btnPv').onclick = () => { $('pv').src = '/motion.html?r=' + Date.now(); };
 
 $('btnShare').onclick = async () => {
   try {
     const blob = await (await fetch(`/api/video/${currentId}`)).blob();
-    const file = new File([blob], 'website-showcase-30s.mp4', { type: 'video/mp4' });
+    const file = new File([blob], 'trading-ebook-motion-30s.mp4', { type: 'video/mp4' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
     else alert('Browser tidak mendukung berbagi file. Gunakan tombol DOWNLOAD VIDEO.');
   } catch (e) { if (e.name !== 'AbortError') alert('Gagal membagikan: ' + e.message); }
 };
 
 (async () => {
-  const c = await api('/api/config').catch(() => null);
-  if (c) $('src').textContent = c.url;
   const s = await api('/api/status').catch(() => null);
   if (s && s.state === 'running') poll();
   else if (s && s.state === 'done') { $('fill').style.width = '100%'; $('msg').textContent = '100% · Video selesai.'; showResult(s.id); }
-  loadPreview();
 })();
 </script>
 </body>
