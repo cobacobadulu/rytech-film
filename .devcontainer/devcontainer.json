@@ -1,0 +1,10 @@
+{
+  "name": "website-to-video",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:20-bookworm",
+  "postCreateCommand": "npm install && sudo env \"PATH=$PATH\" npx playwright install-deps chromium && npx playwright install chromium",
+  "postAttachCommand": "pgrep -f '[n]ode server.js' > /dev/null || (nohup npm start > /tmp/w2v.log 2>&1 &)",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Generator", "onAutoForward": "openBrowser" }
+  }
+}
