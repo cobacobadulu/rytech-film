@@ -85,17 +85,67 @@ async function runJob(j) {
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Ambil daftar gambar dari website asli (untuk maskot & foto penulis)
+// Ambil gambar dari website asli (maskot kucing) dengan membuka halaman di browser sungguhan
 const SITE = 'https://trading-ebook.vercel.app/';
+let siteCache = { t: 0, found: [], list: [] };
+
+async function scanSite() {
+  let browser;
+  try {
+    browser = await chromium.launch(LAUNCH);
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(SITE, { waitUntil: 'load', timeout: 45000 });
+    await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    return await page.evaluate(() => {
+      const abs = (u) => new URL(u, location.href).href;
+      const out = [];
+      document.querySelectorAll('img').forEach((i) => {
+        const r = i.getBoundingClientRect();
+        const src = i.currentSrc || i.src;
+        if (src) out.push({ src: abs(src), area: Math.round(r.width * r.height), top: Math.round(r.top + window.scrollY) });
+      });
+      document.querySelectorAll('*').forEach((e) => {
+        const bg = getComputedStyle(e).backgroundImage;
+        const m = bg && bg.match(/url\(["']?([^"')]+)["']?\)/);
+        if (m && !m[1].startsWith('data:')) {
+          const r = e.getBoundingClientRect();
+          out.push({ src: abs(m[1]), area: Math.round(r.width * r.height), top: Math.round(r.top + window.scrollY) });
+        }
+      });
+      return out;
+    });
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+  }
+}
+
+function rankImages(found) {
+  return found
+    .filter((f) => !/author/i.test(f.src) && !/favicon/i.test(f.src) && f.area > 20000)
+    .sort((a, b) => a.top - b.top)
+    .map((f) => f.src);
+}
+
+async function regexImages() {
+  const html = await (await fetch(SITE)).text();
+  const out = [];
+  for (const m of html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
+    const u = new URL(m[1].replace(/&amp;/g, '&'), SITE).href;
+    if (!out.includes(u) && !/author|favicon/i.test(u)) out.push(u);
+  }
+  return out;
+}
+
 app.get('/api/site-images', async (req, res) => {
   try {
-    const html = await (await fetch(SITE)).text();
-    const out = [];
-    for (const m of html.matchAll(/<img[^>]+src=["']([^"']+)["']/gi)) {
-      const u = new URL(m[1].replace(/&amp;/g, '&'), SITE).href;
-      if (!out.includes(u)) out.push(u);
+    if (req.query.debug || !siteCache.list.length || Date.now() - siteCache.t > 10 * 60 * 1000) {
+      const found = await scanSite().catch(() => []);
+      let list = rankImages(found);
+      if (!list.length) list = await regexImages().catch(() => []);
+      siteCache = { t: Date.now(), found, list };
     }
-    res.json(out);
+    res.json(req.query.debug ? { list: siteCache.list, found: siteCache.found } : siteCache.list);
   } catch (e) {
     res.json([]);
   }
