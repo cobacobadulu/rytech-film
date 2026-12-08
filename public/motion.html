@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -8,26 +7,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet">
-
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;background:#050505;font-family:Inter,system-ui,sans-serif;color:#fff}
 #glow,#fx,#vig{position:absolute;left:0;top:0;width:1080px;height:1920px}
-#vig{background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 45%,rgba(0,0,0,0.7) 100%);pointer-events:none}
-.scene{position:absolute;left:0;top:0;width:1080px;height:1920px;will-change:transform,opacity,filter,clip-path;}
-
-/* TRANSITION SUPPORT */
-.scene.transition-layer{
-  display:block!important;
-  transform-origin:center center;
-  will-change:transform,opacity,filter,clip-path;
-}
+#vig{background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 45%,rgba(0,0,0,0.7) 100%)}
+.scene{position:absolute;left:0;top:0;width:1080px;height:1920px}
 </style>
 </head>
-
 <body>
 <div id="stage"></div>
-
 <script>
 const CAPTURE = /capture=1/.test(location.search);
 const DURATION = 30;
@@ -39,365 +28,230 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const seg = (t, a, d) => clamp((t - a) / d);
 const eo = (x) => 1 - Math.pow(1 - clamp(x), 3);
 const eo5 = (x) => 1 - Math.pow(1 - clamp(x), 5);
-const eio = (x) => {
-  x = clamp(x);
-  return x < 0.5 ? 4*x*x*x : 1-Math.pow(-2*x+2,3)/2;
-};
-const back = (x) => {
-  x = clamp(x);
-  const c = 1.70158, d = c+1;
-  return 1+d*Math.pow(x-1,3)+c*Math.pow(x-1,2);
-};
-const rng = (seed) => () => {
-  seed = (seed*1664525+1013904223)%4294967296;
-  return seed/4294967296;
-};
+const eio = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const back = (x) => { x = clamp(x); const c = 1.70158, d = c + 1; return 1 + d * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const rng = (seed) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
 /* ---------- helper DOM ---------- */
 const fits = [];
-
-function A(parent,css,html){
-  const e=document.createElement('div');
-  e.style.cssText='position:absolute;'+css;
-  if(html!=null)e.innerHTML=html;
+function A(parent, css, html) {
+  const e = document.createElement('div');
+  e.style.cssText = 'position:absolute;' + css;
+  if (html != null) e.innerHTML = html;
   parent.appendChild(e);
   return e;
 }
-
-const esc=(s)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const CARET='<span style="display:inline-block;width:0.06em;height:0.85em;margin-left:0.05em;vertical-align:-0.05em;background:#168BFF;box-shadow:0 0 16px #168BFF;-webkit-text-fill-color:initial"></span>';
-const R3=rng(99);
-
-function renderTyped(b,n,show){
-  let typed='',rest='',left=n;
-  b.segs.forEach((s)=>{
-    const k=Math.max(0,Math.min(left,s.t.length));
-    left-=k;
-    const x=esc(s.t.slice(0,k)),y=esc(s.t.slice(k));
-    typed+=s.a?'<span style="'+AC+'">'+x+'</span>':x;
-    rest+=s.a?'<span style="'+AC+'">'+y+'</span>':y;
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const CARET = '<span style="display:inline-block;width:0.06em;height:0.85em;margin-left:0.05em;vertical-align:-0.05em;background:#168BFF;box-shadow:0 0 16px #168BFF;-webkit-text-fill-color:initial"></span>';
+const R3 = rng(99);
+// efek mengetik: huruf muncul satu per satu (ritme sedikit acak), kursor biru berkedip
+function renderTyped(b, n, show) {
+  let typed = '', rest = '', left = n;
+  b.segs.forEach((s) => {
+    const k = Math.max(0, Math.min(left, s.t.length)); left -= k;
+    const x = esc(s.t.slice(0, k)), y = esc(s.t.slice(k));
+    typed += s.a ? '<span style="' + AC + '">' + x + '</span>' : x;
+    rest += s.a ? '<span style="' + AC + '">' + y + '</span>' : y;
   });
-  b.el.innerHTML=typed+(show?CARET:'')+(rest?'<span style="opacity:0">'+rest+'</span>':'');
+  b.el.innerHTML = typed + (show ? CARET : '') + (rest ? '<span style="opacity:0">' + rest + '</span>' : '');
 }
-
-function typer(el,segs,st,cps,caret){
-  const total=segs.reduce((n,s)=>n+s.t.length,0);
-  const times=[];
-  let c=0;
-  for(let i=0;i<total;i++){
-    c+=(1/cps)*(0.65+0.7*R3());
-    times.push(c);
-  }
-  const b={el,segs,total,times,st,caret:caret!==false,dur:c,n:-1,cs:null};
-  renderTyped(b,total,false);
+function typer(el, segs, st, cps, caret) {
+  const total = segs.reduce((n, s) => n + s.t.length, 0);
+  const times = []; let c = 0;
+  for (let i = 0; i < total; i++) { c += (1 / cps) * (0.65 + 0.7 * R3()); times.push(c); }
+  const b = { el, segs, total, times, st, caret: caret !== false, dur: c, n: -1, cs: null };
+  renderTyped(b, total, false);
   return b;
 }
-
-function T(parent,css,segs,max,st,cps,caret){
-  const o=A(parent,'white-space:nowrap;line-height:1.15;'+css);
-  const b=typer(o,segs,st,cps,caret);
-  if(max)fits.push([o,o,max]);
+function T(parent, css, segs, max, st, cps, caret) {
+  const o = A(parent, 'white-space:nowrap;line-height:1.15;' + css);
+  const b = typer(o, segs, st, cps, caret);
+  if (max) fits.push([o, o, max]);
   return b;
 }
-
-function typeUpdate(b,lt){
-  const x=lt-b.st;
-  let n=0;
-  while(n<b.total&&b.times[n]<=x)n++;
-  let show=false;
-  if(b.caret&&x>=0){
-    if(n<b.total)show=true;
-    else if(x<b.dur+0.45)show=Math.floor((x-b.dur)*5)%2===0;
-  }
-  if(b.n!==n||b.cs!==show){
-    b.n=n;
-    b.cs=show;
-    renderTyped(b,n,show);
-  }
+function typeUpdate(b, lt) {
+  const x = lt - b.st; let n = 0;
+  while (n < b.total && b.times[n] <= x) n++;
+  let show = false;
+  if (b.caret && x >= 0) { if (n < b.total) show = true; else if (x < b.dur + 0.45) show = Math.floor((x - b.dur) * 5) % 2 === 0; }
+  if (b.n !== n || b.cs !== show) { b.n = n; b.cs = show; renderTyped(b, n, show); }
 }
-
-const up=(i,p)=>{i.style.transform='translateY('+((1-p)*120)+'%)';};
-const fadeUp=(e,p,dy)=>{
-  e.style.opacity=p;
-  e.style.transform='translateY('+((1-p)*(dy||40))+'px)';
-};
-
-function applyFits(){
-  fits.forEach(([o,i,max])=>{
-    let fs=parseFloat(getComputedStyle(o).fontSize);
-    while(i.offsetWidth>max&&fs>24){
-      fs-=2;
-      o.style.fontSize=fs+'px';
-    }
+const up = (i, p) => { i.style.transform = 'translateY(' + ((1 - p) * 120) + '%)'; };
+const fadeUp = (e, p, dy) => { e.style.opacity = p; e.style.transform = 'translateY(' + ((1 - p) * (dy || 40)) + 'px)'; };
+function applyFits() {
+  fits.forEach(([o, i, max]) => {
+    let fs = parseFloat(getComputedStyle(o).fontSize);
+    while (i.offsetWidth > max && fs > 24) { fs -= 2; o.style.fontSize = fs + 'px'; }
   });
 }
+const HD = "font-family:'Sora',Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-0.035em;color:#fff;";
+const AC = 'background:linear-gradient(90deg,#168BFF,#6FBEFF);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;text-shadow:none;';
+const ac = (t) => '<span style="' + AC + '">' + t + '</span>';
+const GLASS = 'background:linear-gradient(135deg,rgba(22,139,255,0.16),rgba(255,255,255,0.03));border:1px solid rgba(22,139,255,0.42);box-shadow:0 0 44px rgba(22,139,255,0.16);';
+const BTN = "background:#168BFF;color:#fff;font-family:'Sora',Inter,sans-serif;font-weight:600;border-radius:999px;box-shadow:0 0 60px rgba(22,139,255,0.65);opacity:0;transform-origin:0 50%;";
 
-const HD="font-family:'Sora',Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-0.035em;color:#fff;";
-const AC='background:linear-gradient(90deg,#168BFF,#6FBEFF);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;text-shadow:none;';
-const ac=(t)=>'<span style="'+AC+'">'+t+'</span>';
-const GLASS='background:linear-gradient(135deg,rgba(22,139,255,0.16),rgba(255,255,255,0.03));border:1px solid rgba(22,139,255,0.42);box-shadow:0 0 44px rgba(22,139,255,0.16);';
-const BTN="background:#168BFF;color:#fff;font-family:'Sora',Inter,sans-serif;font-weight:600;border-radius:999px;box-shadow:0 0 60px rgba(22,139,255,0.65);opacity:0;transform-origin:0 50%;";
+/* ---------- lapisan latar: glow, partikel, candlestick ---------- */
+const glow = document.createElement('div'); glow.id = 'glow'; stage.appendChild(glow);
+const cv = document.createElement('canvas'); cv.id = 'fx'; cv.width = 1080; cv.height = 1920; stage.appendChild(cv);
+const ctx = cv.getContext('2d');
+const vig = document.createElement('div'); vig.id = 'vig'; stage.appendChild(vig);
 
-/* ---------- lapisan latar ---------- */
-const glow=document.createElement('div');
-glow.id='glow';
-stage.appendChild(glow);
-
-const cv=document.createElement('canvas');
-cv.id='fx';
-cv.width=1080;
-cv.height=1920;
-stage.appendChild(cv);
-
-const ctx=cv.getContext('2d');
-
-const vig=document.createElement('div');
-vig.id='vig';
-stage.appendChild(vig);
-
-function drawGlow(t){
-  const x1=820+Math.sin(t*0.35)*90;
-  const y1=260+Math.cos(t*0.3)*70;
-  const x2=220+Math.cos(t*0.28)*80;
-  const y2=1500+Math.sin(t*0.33)*90;
-
-  glow.style.background=
-    'radial-gradient(620px 620px at '+x1+'px '+y1+'px,rgba(22,139,255,0.30),rgba(22,139,255,0) 70%),'+
-    'radial-gradient(760px 760px at '+x2+'px '+y2+'px,rgba(22,139,255,0.20),rgba(22,139,255,0) 70%)';
+function drawGlow(t) {
+  const x1 = 820 + Math.sin(t * 0.35) * 90, y1 = 260 + Math.cos(t * 0.3) * 70;
+  const x2 = 220 + Math.cos(t * 0.28) * 80, y2 = 1500 + Math.sin(t * 0.33) * 90;
+  glow.style.background =
+    'radial-gradient(620px 620px at ' + x1 + 'px ' + y1 + 'px,rgba(22,139,255,0.30),rgba(22,139,255,0) 70%),' +
+    'radial-gradient(760px 760px at ' + x2 + 'px ' + y2 + 'px,rgba(22,139,255,0.20),rgba(22,139,255,0) 70%)';
 }
 
-const sprite=document.createElement('canvas');
-sprite.width=sprite.height=64;
-
+const sprite = document.createElement('canvas'); sprite.width = sprite.height = 64;
 {
-  const g=sprite.getContext('2d');
-  const gr=g.createRadialGradient(32,32,0,32,32,32);
-  gr.addColorStop(0,'rgba(150,210,255,1)');
-  gr.addColorStop(0.25,'rgba(22,139,255,0.55)');
-  gr.addColorStop(1,'rgba(22,139,255,0)');
-  g.fillStyle=gr;
-  g.fillRect(0,0,64,64);
+  const g = sprite.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(150,210,255,1)');
+  gr.addColorStop(0.25, 'rgba(22,139,255,0.55)');
+  gr.addColorStop(1, 'rgba(22,139,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
 }
-
-const R1=rng(7);
-
-const PARTS=Array.from({length:90},()=>({
-  x:R1()*1080,
-  y:R1()*1960,
-  z:0.3+R1()*0.7,
-  ph:R1()*6.28,
-  vx:(R1()-0.5)*10
-}));
-
-function drawParticles(t){
-  PARTS.forEach((p)=>{
-    const x=(((p.x+p.vx*t+Math.sin(t*0.4+p.ph)*24)%1120)+1120)%1120-20;
-    const y=(((p.y-(6+20*p.z)*t)%1960)+1960)%1960;
-    const s=6+18*p.z;
-    ctx.globalAlpha=(0.18+0.5*p.z)*(0.65+0.35*Math.sin(t*1.4+p.ph));
-    ctx.drawImage(sprite,x-s,y-s,s*2,s*2);
+const R1 = rng(7);
+const PARTS = Array.from({ length: 90 }, () => ({ x: R1() * 1080, y: R1() * 1960, z: 0.3 + R1() * 0.7, ph: R1() * 6.28, vx: (R1() - 0.5) * 10 }));
+function drawParticles(t) {
+  PARTS.forEach((p) => {
+    const x = (((p.x + p.vx * t + Math.sin(t * 0.4 + p.ph) * 24) % 1120) + 1120) % 1120 - 20;
+    const y = (((p.y - (6 + 20 * p.z) * t) % 1960) + 1960) % 1960;
+    const s = 6 + 18 * p.z;
+    ctx.globalAlpha = (0.18 + 0.5 * p.z) * (0.65 + 0.35 * Math.sin(t * 1.4 + p.ph));
+    ctx.drawImage(sprite, x - s, y - s, s * 2, s * 2);
   });
-  ctx.globalAlpha=1;
+  ctx.globalAlpha = 1;
 }
 
-const NC=26,CX0=64,CSTEP=37.5,CW=20,CYT=1280,CYB=1800;
-const R2=rng(21);
-const CANDLES=[];
-
+const NC = 26, CX0 = 64, CSTEP = 37.5, CW = 20, CYT = 1280, CYB = 1800;
+const R2 = rng(21);
+const CANDLES = [];
 {
-  let price=0.35;
-  for(let i=0;i<NC;i++){
-    const o=price,c=o+(R2()-0.42)*0.12+0.012;
-    CANDLES.push({
-      o,c,
-      hi:Math.max(o,c)+R2()*0.05,
-      lo:Math.min(o,c)-R2()*0.05,
-      ph:R2()*6.28
-    });
-    price=c;
+  let price = 0.35;
+  for (let i = 0; i < NC; i++) {
+    const o = price, c = o + (R2() - 0.42) * 0.12 + 0.012;
+    CANDLES.push({ o, c, hi: Math.max(o, c) + R2() * 0.05, lo: Math.min(o, c) - R2() * 0.05, ph: R2() * 6.28 });
+    price = c;
   }
 }
+let CMIN = Infinity, CMAX = -Infinity;
+CANDLES.forEach((k) => { CMIN = Math.min(CMIN, k.lo); CMAX = Math.max(CMAX, k.hi); });
+const py = (v) => CYB - ((v - CMIN) / (CMAX - CMIN)) * (CYB - CYT);
 
-let CMIN=Infinity,CMAX=-Infinity;
-CANDLES.forEach((k)=>{
-  CMIN=Math.min(CMIN,k.lo);
-  CMAX=Math.max(CMAX,k.hi);
-});
-
-const py=(v)=>CYB-((v-CMIN)/(CMAX-CMIN))*(CYB-CYT);
-
-function drawChart(t,a){
-  if(a<=0.01)return;
+function drawChart(t, a) {
+  if (a <= 0.01) return;
   ctx.save();
-  ctx.globalAlpha=a;
-  ctx.strokeStyle='rgba(22,139,255,0.12)';
-  ctx.lineWidth=1;
-
-  for(let i=0;i<=5;i++){
-    const y=CYT+(CYB-CYT)*i/5;
-    ctx.beginPath();
-    ctx.moveTo(40,y);
-    ctx.lineTo(1040,y);
-    ctx.stroke();
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = 'rgba(22,139,255,0.12)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const y = CYT + (CYB - CYT) * i / 5;
+    ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(1040, y); ctx.stroke();
   }
-
-  const cs=[];
-
-  CANDLES.forEach((k,i)=>{
-    const g=eo5(seg(t,0.3+i*0.085,0.7));
-    if(g<=0)return;
-    const o=k.o;
-    const c=k.o+(k.c-k.o)*g+Math.sin(t*1.2+k.ph)*0.006;
-    const wh=k.hi-Math.max(k.o,k.c);
-    const wl=Math.min(k.o,k.c)-k.lo;
-    cs.push({
-      x:CX0+i*CSTEP,
-      o,c,
-      hi:Math.max(o,c)+wh*g,
-      lo:Math.min(o,c)-wl*g
-    });
+  const cs = [];
+  CANDLES.forEach((k, i) => {
+    const g = eo5(seg(t, 0.3 + i * 0.085, 0.7));
+    if (g <= 0) return;
+    const o = k.o, c = k.o + (k.c - k.o) * g + Math.sin(t * 1.2 + k.ph) * 0.006;
+    const wh = k.hi - Math.max(k.o, k.c), wl = Math.min(k.o, k.c) - k.lo;
+    cs.push({ x: CX0 + i * CSTEP, o, c, hi: Math.max(o, c) + wh * g, lo: Math.min(o, c) - wl * g });
   });
-
-  if(cs.length>1){
-    const grad=ctx.createLinearGradient(0,CYT,0,CYB);
-    grad.addColorStop(0,'rgba(22,139,255,0.28)');
-    grad.addColorStop(1,'rgba(22,139,255,0)');
-    ctx.beginPath();
-    ctx.moveTo(cs[0].x,CYB+20);
-    cs.forEach((k)=>ctx.lineTo(k.x,py(k.c)));
-    ctx.lineTo(cs[cs.length-1].x,CYB+20);
-    ctx.closePath();
-    ctx.fillStyle=grad;
-    ctx.fill();
+  if (cs.length > 1) {
+    const grad = ctx.createLinearGradient(0, CYT, 0, CYB);
+    grad.addColorStop(0, 'rgba(22,139,255,0.28)'); grad.addColorStop(1, 'rgba(22,139,255,0)');
+    ctx.beginPath(); ctx.moveTo(cs[0].x, CYB + 20);
+    cs.forEach((k) => ctx.lineTo(k.x, py(k.c)));
+    ctx.lineTo(cs[cs.length - 1].x, CYB + 20); ctx.closePath();
+    ctx.fillStyle = grad; ctx.fill();
   }
-
-  cs.forEach((k)=>{
-    const upc=k.c>=k.o;
-    const col=upc?BLUE:'#ffffff';
-    ctx.strokeStyle=col;
-    ctx.fillStyle=col;
-    ctx.lineWidth=2.5;
-    ctx.shadowColor=upc?BLUE:'rgba(255,255,255,0.6)';
-    ctx.shadowBlur=upc?18:10;
-    ctx.beginPath();
-    ctx.moveTo(k.x,py(k.hi));
-    ctx.lineTo(k.x,py(k.lo));
-    ctx.stroke();
-    const y1=py(Math.max(k.o,k.c));
-    const y2=py(Math.min(k.o,k.c));
-    ctx.fillRect(k.x-CW/2,y1,CW,Math.max(3,y2-y1));
+  cs.forEach((k) => {
+    const upc = k.c >= k.o, col = upc ? BLUE : '#ffffff';
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.5;
+    ctx.shadowColor = upc ? BLUE : 'rgba(255,255,255,0.6)'; ctx.shadowBlur = upc ? 18 : 10;
+    ctx.beginPath(); ctx.moveTo(k.x, py(k.hi)); ctx.lineTo(k.x, py(k.lo)); ctx.stroke();
+    const y1 = py(Math.max(k.o, k.c)), y2 = py(Math.min(k.o, k.c));
+    ctx.fillRect(k.x - CW / 2, y1, CW, Math.max(3, y2 - y1));
   });
-
-  if(cs.length>1){
-    ctx.shadowColor=BLUE;
-    ctx.shadowBlur=24;
-    ctx.strokeStyle='#6FBEFF';
-    ctx.lineWidth=4;
-    ctx.lineJoin='round';
+  if (cs.length > 1) {
+    ctx.shadowColor = BLUE; ctx.shadowBlur = 24; ctx.strokeStyle = '#6FBEFF'; ctx.lineWidth = 4; ctx.lineJoin = 'round';
     ctx.beginPath();
-    cs.forEach((k,i)=>{
-      if(i)ctx.lineTo(k.x,py(k.c));
-      else ctx.moveTo(k.x,py(k.c));
-    });
+    cs.forEach((k, i) => { if (i) ctx.lineTo(k.x, py(k.c)); else ctx.moveTo(k.x, py(k.c)); });
     ctx.stroke();
   }
-
   ctx.restore();
 }
-
-const CA=[
-  [0,0],[0.8,0.55],[3,0.85],[8,0.85],
-  [9,0.12],[13.5,0.12],[14.5,0.5],
-  [17.5,0.5],[18.5,0.3],[23,0.3],
-  [24,0.6],[27.5,0.6],[28.5,0.9],[30,0.9]
-];
-
-function chartAlpha(t){
-  for(let i=1;i<CA.length;i++){
-    if(t<=CA[i][0]){
-      const a=CA[i-1],b=CA[i];
-      return a[1]+(b[1]-a[1])*eio((t-a[0])/(b[0]-a[0]));
-    }
+const CA = [[0, 0], [0.8, 0.55], [3, 0.85], [8, 0.85], [9, 0.12], [13.5, 0.12], [14.5, 0.5], [17.5, 0.5], [18.5, 0.3], [23, 0.3], [24, 0.6], [27.5, 0.6], [28.5, 0.9], [30, 0.9]];
+function chartAlpha(t) {
+  for (let i = 1; i < CA.length; i++) {
+    if (t <= CA[i][0]) { const a = CA[i - 1], b = CA[i]; return a[1] + (b[1] - a[1]) * eio((t - a[0]) / (b[0] - a[0])); }
   }
-  return CA[CA.length-1][1];
+  return CA[CA.length - 1][1];
 }
 
-/* ---------- scenes ---------- */
-const S=[];
-let cat=null;
-
-function scene(start,build){
-  const root=document.createElement('div');
-  root.className='scene';
+/* ---------- scenes (latar transparan, di atas lapisan latar) ---------- */
+const S = [];
+let cat = null;
+function scene(start, build) {
+  const root = document.createElement('div');
+  root.className = 'scene';
   stage.appendChild(root);
-  S.push({start,root,u:build(root)});
+  S.push({ start, root, u: build(root) });
 }
 
 /* 1 · 0-3s */
-scene(0,(r)=>{
-  const dot=A(r,'left:0;top:0;width:36px;height:36px;border-radius:50%;background:#168BFF;box-shadow:0 0 40px 12px rgba(22,139,255,0.7)');
-  const f='font-size:150px;'+HD;
-
-  const ts=[
-    T(r,'left:80px;top:640px;'+f,[{t:'Ebook'}],920,0.7,14),
-    T(r,'left:80px;top:830px;'+f,[{t:'Trading'}],920,1.15,16),
-    T(r,'left:80px;top:1020px;'+f,[{t:'Terlengkap',a:1}],920,1.7,16)
+scene(0, (r) => {
+  const dot = A(r, 'left:0;top:0;width:36px;height:36px;border-radius:50%;background:#168BFF;box-shadow:0 0 40px 12px rgba(22,139,255,0.7)');
+  const f = 'font-size:150px;' + HD;
+  const ts = [
+    T(r, 'left:80px;top:640px;' + f, [{ t: 'Ebook' }], 920, 0.7, 14),
+    T(r, 'left:80px;top:830px;' + f, [{ t: 'Trading' }], 920, 1.15, 16),
+    T(r, 'left:80px;top:1020px;' + f, [{ t: 'Terlengkap', a: 1 }], 920, 1.7, 16)
   ];
-
-  const bar=A(r,'left:80px;top:1230px;height:4px;width:0;background:linear-gradient(90deg,#168BFF,rgba(22,139,255,0));box-shadow:0 0 20px rgba(22,139,255,0.8)');
-
-  return (lt)=>{
-    const pop=back(seg(lt,0,0.5));
-    const mv=eio(seg(lt,0.6,0.8));
-    const x=540+(98-540)*mv;
-    const y=960+(590-960)*mv;
-
-    dot.style.transform='translate('+(x-18)+'px,'+(y-18)+'px) scale('+(pop*(1+0.15*Math.sin(lt*5)))+')';
-    ts.forEach((b)=>typeUpdate(b,lt));
-    bar.style.width=(920*eo(seg(lt,1.9,0.9)))+'px';
+  const bar = A(r, 'left:80px;top:1230px;height:4px;width:0;background:linear-gradient(90deg,#168BFF,rgba(22,139,255,0));box-shadow:0 0 20px rgba(22,139,255,0.8)');
+  return (lt) => {
+    const pop = back(seg(lt, 0, 0.5)), mv = eio(seg(lt, 0.6, 0.8));
+    const x = 540 + (98 - 540) * mv, y = 960 + (590 - 960) * mv;
+    dot.style.transform = 'translate(' + (x - 18) + 'px,' + (y - 18) + 'px) scale(' + (pop * (1 + 0.15 * Math.sin(lt * 5))) + ')';
+    ts.forEach((b) => typeUpdate(b, lt));
+    bar.style.width = (920 * eo(seg(lt, 1.9, 0.9))) + 'px';
   };
 });
 
-/* 2 · 3-8s */
-scene(3,(r)=>{
-  const halo=A(r,'left:250px;top:1110px;width:800px;height:800px;border-radius:50%;background:radial-gradient(circle,rgba(22,139,255,0.5) 0%,rgba(22,139,255,0.18) 40%,rgba(22,139,255,0) 68%);display:none');
-  const ring=A(r,'left:330px;top:1190px;width:640px;height:640px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(22,139,255,0.55);box-shadow:0 0 40px rgba(22,139,255,0.35);display:none');
-
-  cat=document.createElement('img');
-  cat.style.cssText='position:absolute;left:300px;top:1160px;width:700px;height:700px;object-fit:contain;opacity:0;display:none';
-  cat.onload=()=>{cat.style.display='block';};
-  cat.onerror=()=>{cat.style.display='none';};
+/* 2 · 3-8s · hero + maskot */
+scene(3, (r) => {
+  const halo = A(r, 'left:250px;top:1110px;width:800px;height:800px;border-radius:50%;background:radial-gradient(circle,rgba(22,139,255,0.5) 0%,rgba(22,139,255,0.18) 40%,rgba(22,139,255,0) 68%);display:none');
+  const ring = A(r, 'left:330px;top:1190px;width:640px;height:640px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(22,139,255,0.55);box-shadow:0 0 40px rgba(22,139,255,0.35);display:none');
+  cat = document.createElement('img');
+  cat.style.cssText = 'position:absolute;left:300px;top:1160px;width:700px;height:700px;object-fit:contain;opacity:0;display:none';
+  cat.onload = () => { cat.style.display = 'block'; };
+  cat.onerror = () => { cat.style.display = 'none'; };
   r.appendChild(cat);
-
-  const rule=A(r,'left:80px;top:250px;height:4px;width:0;background:#168BFF;box-shadow:0 0 20px rgba(22,139,255,0.9)');
-
-  const ts=[
-    T(r,'left:80px;top:300px;font-size:130px;'+HD,[{t:'Kuasai Dunia'}],920,0.5,20),
-    T(r,'left:80px;top:470px;font-size:200px;'+HD,[{t:'Trading',a:1}],920,1.15,14),
-    T(r,'left:80px;top:690px;font-size:200px;'+HD,[{t:'dari Nol',a:1}],920,1.7,14),
-    T(r,'left:80px;top:960px;width:720px;white-space:normal;line-height:1.5;font-size:34px;font-weight:500;color:rgba(255,255,255,0.74)',[{t:'Mulai dari analisis teknikal, fundamental, manajemen risiko, hingga psikologi trading.'}],0,2.4,55)
+  const rule = A(r, 'left:80px;top:250px;height:4px;width:0;background:#168BFF;box-shadow:0 0 20px rgba(22,139,255,0.9)');
+  const ts = [
+    T(r, 'left:80px;top:300px;font-size:130px;' + HD, [{ t: 'Kuasai Dunia' }], 920, 0.5, 20),
+    T(r, 'left:80px;top:470px;font-size:200px;' + HD, [{ t: 'Trading', a: 1 }], 920, 1.15, 14),
+    T(r, 'left:80px;top:690px;font-size:200px;' + HD, [{ t: 'dari Nol', a: 1 }], 920, 1.7, 14),
+    T(r, 'left:80px;top:960px;width:720px;white-space:normal;line-height:1.5;font-size:34px;font-weight:500;color:rgba(255,255,255,0.74)', [{ t: 'Mulai dari analisis teknikal, fundamental, manajemen risiko, hingga psikologi trading.' }], 0, 2.4, 55)
   ];
-
-  return (lt)=>{
-    rule.style.width=(160*eo5(seg(lt,0.3,0.8)))+'px';
-    ts.forEach((b)=>typeUpdate(b,lt));
-
-    const ok=cat.style.display==='block';
-    halo.style.display=ring.style.display=ok?'block':'none';
-    halo.style.opacity=eo(seg(lt,1.0,0.8));
-    ring.style.transform='scale('+back(seg(lt,1.1,0.9))+')';
-
-    const cp=back(seg(lt,1.3,0.8));
-    cat.style.opacity=clamp(seg(lt,1.3,0.2));
-    cat.style.transform='translateY('+(Math.sin(lt*2.4)*12)+'px) scale('+cp+') rotate('+((1-cp)*-12+Math.sin(lt*1.6)*2)+'deg)';
+  return (lt) => {
+    rule.style.width = (160 * eo5(seg(lt, 0.3, 0.8))) + 'px';
+    ts.forEach((b) => typeUpdate(b, lt));
+    const ok = cat.style.display === 'block';
+    halo.style.display = ring.style.display = ok ? 'block' : 'none';
+    halo.style.opacity = eo(seg(lt, 1.0, 0.8));
+    ring.style.transform = 'scale(' + back(seg(lt, 1.1, 0.9)) + ')';
+    const cp = back(seg(lt, 1.3, 0.8));
+    cat.style.opacity = clamp(seg(lt, 1.3, 0.2));
+    cat.style.transform = 'translateY(' + (Math.sin(lt * 2.4) * 12) + 'px) scale(' + cp + ') rotate(' + ((1 - cp) * -12 + Math.sin(lt * 1.6) * 2) + 'deg)';
   };
 });
 
-/* 3 · 8-13.5s */
-scene(8,(r)=>{
-  const ttl=T(r,'left:80px;top:130px;font-size:130px;'+HD,[{t:'Daftar '},{t:'Isi',a:1}],920,0.3,14);
-
-  const bab=[
+/* 3 · 8-13.5s · Daftar Isi */
+scene(8, (r) => {
+  const ttl = T(r, 'left:80px;top:130px;font-size:130px;' + HD, [{ t: 'Daftar ' }, { t: 'Isi', a: 1 }], 920, 0.3, 14);
+  const bab = [
     'Pengenalan Trading & Pasar Finansial',
     'Analisis Teknikal Dasar',
     'Manajemen Risiko & Money Management',
@@ -405,418 +259,143 @@ scene(8,(r)=>{
     'Psikologi & Mentalitas Trading',
     'Tingkat Keberhasilan & Realita Risiko'
   ];
-
-  const rows=bab.map((t,i)=>{
-    const st=0.9+i*0.4;
-    const c=A(r,'left:80px;top:'+(400+i*210)+'px;width:920px;height:190px;box-sizing:border-box;border-radius:36px;display:flex;align-items:center;padding:0 36px;opacity:0;'+GLASS);
-
-    c.innerHTML=
-      '<div style="flex:none;width:84px;height:84px;border-radius:50%;border:2px solid #168BFF;background:rgba(22,139,255,0.15);color:#6FBEFF;font-family:Sora,Inter,sans-serif;font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center">'+(i+1)+'</div>'+
-      '<div style="margin-left:30px"><div class="ttl" style="color:#fff;font-family:Sora,Inter,sans-serif;font-size:35px;font-weight:600;line-height:1.25;letter-spacing:-0.02em"></div>'+
-      '<div style="color:rgba(255,255,255,0.55);font-size:27px;font-weight:500;margin-top:8px">Bab '+(i+1)+' • 12 Halaman</div></div>';
-
-    const b=typer(c.querySelector('.ttl'),[{t}],st+0.35,40,false);
-    return {c,st,b};
+  const rows = bab.map((t, i) => {
+    const st = 0.9 + i * 0.4;
+    const c = A(r, 'left:80px;top:' + (400 + i * 210) + 'px;width:920px;height:190px;box-sizing:border-box;border-radius:36px;display:flex;align-items:center;padding:0 36px;opacity:0;' + GLASS);
+    c.innerHTML = '<div style="flex:none;width:84px;height:84px;border-radius:50%;border:2px solid #168BFF;background:rgba(22,139,255,0.15);color:#6FBEFF;font-family:Sora,Inter,sans-serif;font-size:40px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (i + 1) + '</div>' +
+      '<div style="margin-left:30px"><div class="ttl" style="color:#fff;font-family:Sora,Inter,sans-serif;font-size:35px;font-weight:600;line-height:1.25;letter-spacing:-0.02em"></div>' +
+      '<div style="color:rgba(255,255,255,0.55);font-size:27px;font-weight:500;margin-top:8px">Bab ' + (i + 1) + ' • 12 Halaman</div></div>';
+    const b = typer(c.querySelector('.ttl'), [{ t }], st + 0.35, 40, false);
+    return { c, st, b };
   });
-
-  return (lt)=>{
-    typeUpdate(ttl,lt);
-    rows.forEach((o)=>{
-      const k=eo5(seg(lt,o.st,0.6));
-      o.c.style.opacity=clamp(k*3);
-      o.c.style.transform='translateX('+((1-k)*900)+'px)';
-      typeUpdate(o.b,lt);
+  return (lt) => {
+    typeUpdate(ttl, lt);
+    rows.forEach((o) => {
+      const k = eo5(seg(lt, o.st, 0.6));
+      o.c.style.opacity = clamp(k * 3);
+      o.c.style.transform = 'translateX(' + ((1 - k) * 900) + 'px)';
+      typeUpdate(o.b, lt);
     });
   };
 });
 
 /* 4 · 13.5-17.5s */
-scene(13.5,(r)=>{
-  const f='font-size:120px;'+HD;
-
-  const ts=[
-    T(r,'left:80px;top:220px;font-size:26px;font-weight:600;letter-spacing:0.24em;text-transform:uppercase;color:#168BFF',[{t:'Ebook Trading Terlengkap'}],0,0.1,40),
-    T(r,'left:80px;top:520px;'+f,[{t:'Semua dirangkum'}],920,0.4,22),
-    T(r,'left:80px;top:700px;'+f,[{t:'dalam bab'}],920,1.15,20),
-    T(r,'left:80px;top:880px;'+f,[{t:'komprehensif.',a:1}],920,1.7,18)
+scene(13.5, (r) => {
+  const f = 'font-size:120px;' + HD;
+  const ts = [
+    T(r, 'left:80px;top:220px;font-size:26px;font-weight:600;letter-spacing:0.24em;text-transform:uppercase;color:#168BFF', [{ t: 'Ebook Trading Terlengkap' }], 0, 0.1, 40),
+    T(r, 'left:80px;top:520px;' + f, [{ t: 'Semua dirangkum' }], 920, 0.4, 22),
+    T(r, 'left:80px;top:700px;' + f, [{ t: 'dalam bab' }], 920, 1.15, 20),
+    T(r, 'left:80px;top:880px;' + f, [{ t: 'komprehensif.', a: 1 }], 920, 1.7, 18)
   ];
-
-  const btn=A(r,'left:80px;top:1180px;padding:32px 60px;font-size:48px;'+BTN,'Mulai Baca&nbsp;&nbsp;→');
-
-  return (lt)=>{
-    ts.forEach((b)=>typeUpdate(b,lt));
-    const p=back(seg(lt,2.5,0.6));
-    btn.style.opacity=clamp(seg(lt,2.5,0.2));
-    btn.style.transform='scale('+(p*(1+(lt>3.1?0.03*Math.sin((lt-3.1)*6):0)))+')';
+  const btn = A(r, 'left:80px;top:1180px;padding:32px 60px;font-size:48px;' + BTN, 'Mulai Baca&nbsp;&nbsp;→');
+  return (lt) => {
+    ts.forEach((b) => typeUpdate(b, lt));
+    const p = back(seg(lt, 2.5, 0.6));
+    btn.style.opacity = clamp(seg(lt, 2.5, 0.2));
+    btn.style.transform = 'scale(' + (p * (1 + (lt > 3.1 ? 0.03 * Math.sin((lt - 3.1) * 6) : 0))) + ')';
   };
 });
 
-/* 5 · 17.5-23s */
-scene(17.5,(r)=>{
-  const card=A(r,'left:80px;top:720px;width:920px;box-sizing:border-box;padding:40px;border-radius:36px;line-height:1.5;opacity:0;'+GLASS);
-  const cardTxt=A(card,'position:relative;font-size:36px;font-weight:500;line-height:1.5;color:rgba(255,255,255,0.86)');
-  cardTxt.style.position='relative';
-
-  const ts=[
-    T(r,'left:80px;top:240px;font-size:190px;'+HD,[{t:'Tentang'}],920,0.3,15),
-    T(r,'left:80px;top:440px;font-size:190px;'+HD,[{t:'Penulis',a:1}],920,0.75,15),
-    {b:typer(cardTxt,[{t:'Halo! Saya adalah penulis di balik ebook ini. Saya memiliki pengalaman di dunia finansial dan trading. Tujuan saya membuat ebook ini adalah untuk berbagi ilmu, strategi, dan pengalaman nyata agar Anda bisa menghindari kesalahan umum dan menjadi trader yang konsisten.'}],1.0,130,true)},
-    T(r,'left:80px;top:1270px;width:920px;white-space:normal;line-height:1.35;font-family:Sora,Inter,sans-serif;font-size:38px;font-weight:600;letter-spacing:-0.02em',[{t:'Merasa ebook ini bermanfaat? Dukung penulis dengan kopi!'}],0,3.2,75)
+/* 5 · 17.5-23s · Tentang Penulis */
+scene(17.5, (r) => {
+  const card = A(r, 'left:80px;top:720px;width:920px;box-sizing:border-box;padding:40px;border-radius:36px;line-height:1.5;opacity:0;' + GLASS);
+  const cardTxt = A(card, 'position:relative;font-size:36px;font-weight:500;line-height:1.5;color:rgba(255,255,255,0.86)');
+  cardTxt.style.position = 'relative';
+  const ts = [
+    T(r, 'left:80px;top:240px;font-size:190px;' + HD, [{ t: 'Tentang' }], 920, 0.3, 15),
+    T(r, 'left:80px;top:440px;font-size:190px;' + HD, [{ t: 'Penulis', a: 1 }], 920, 0.75, 15),
+    { b: typer(cardTxt, [{ t: 'Halo! Saya adalah penulis di balik ebook ini. Saya memiliki pengalaman di dunia finansial dan trading. Tujuan saya membuat ebook ini adalah untuk berbagi ilmu, strategi, dan pengalaman nyata agar Anda bisa menghindari kesalahan umum dan menjadi trader yang konsisten.' }], 1.0, 130, true) },
+    T(r, 'left:80px;top:1270px;width:920px;white-space:normal;line-height:1.35;font-family:Sora,Inter,sans-serif;font-size:38px;font-weight:600;letter-spacing:-0.02em', [{ t: 'Merasa ebook ini bermanfaat? Dukung penulis dengan kopi!' }], 0, 3.2, 75)
   ];
-
-  const btn=A(r,'left:80px;top:1450px;padding:30px 76px;font-size:46px;'+BTN,'Kopi');
-
-  return (lt)=>{
-    ts.forEach((o)=>typeUpdate(o.b||o,lt));
-    card.style.opacity=eo(seg(lt,0.8,0.5));
-    btn.style.opacity=clamp(seg(lt,3.9,0.2));
-    btn.style.transform='scale('+back(seg(lt,3.9,0.6))+')';
+  const btn = A(r, 'left:80px;top:1450px;padding:30px 76px;font-size:46px;' + BTN, 'Kopi');
+  return (lt) => {
+    ts.forEach((o) => typeUpdate(o.b || o, lt));
+    card.style.opacity = eo(seg(lt, 0.8, 0.5));
+    btn.style.opacity = clamp(seg(lt, 3.9, 0.2));
+    btn.style.transform = 'scale(' + back(seg(lt, 3.9, 0.6)) + ')';
   };
 });
 
-/* 6 · 23-27.5s */
-scene(23,(r)=>{
-  const ts=[
-    T(r,'left:80px;top:280px;font-size:130px;'+HD,[{t:'Kunjungi'}],920,0.3,18),
-    T(r,'left:80px;top:440px;font-size:320px;'+HD,[{t:'ryFX',a:1}],920,0.75,10),
-    T(r,'left:80px;top:800px;font-size:210px;'+HD,[{t:'TRADES'}],920,1.2,14)
+/* 6 · 23-27.5s · ryFX TRADES */
+scene(23, (r) => {
+  const ts = [
+    T(r, 'left:80px;top:280px;font-size:130px;' + HD, [{ t: 'Kunjungi' }], 920, 0.3, 18),
+    T(r, 'left:80px;top:440px;font-size:320px;' + HD, [{ t: 'ryFX', a: 1 }], 920, 0.75, 10),
+    T(r, 'left:80px;top:800px;font-size:210px;' + HD, [{ t: 'TRADES' }], 920, 1.2, 14)
   ];
-
-  const btn=A(r,'left:80px;top:1130px;padding:32px 60px;font-size:46px;'+BTN,'Kunjungi ryFX TRADES');
-
-  return (lt)=>{
-    ts.forEach((b)=>typeUpdate(b,lt));
-    const p=back(seg(lt,1.9,0.6));
-    btn.style.opacity=clamp(seg(lt,1.9,0.2));
-    btn.style.transform='scale('+(p*(1+(lt>2.5?0.03*Math.sin((lt-2.5)*6):0)))+')';
+  const btn = A(r, 'left:80px;top:1130px;padding:32px 60px;font-size:46px;' + BTN, 'Kunjungi ryFX TRADES');
+  return (lt) => {
+    ts.forEach((b) => typeUpdate(b, lt));
+    const p = back(seg(lt, 1.9, 0.6));
+    btn.style.opacity = clamp(seg(lt, 1.9, 0.2));
+    btn.style.transform = 'scale(' + (p * (1 + (lt > 2.5 ? 0.03 * Math.sin((lt - 2.5) * 6) : 0))) + ')';
   };
 });
 
-/* 7 · 27.5-30s */
-scene(27.5,(r)=>{
-  const ft=A(r,'left:80px;top:1830px;font-size:28px;font-weight:500;color:rgba(255,255,255,0.55);opacity:0','© 2026 Trading Ebook. Hak cipta dilindungi.');
-
-  const ts=[
-    T(r,'left:80px;top:280px;font-size:26px;font-weight:600;letter-spacing:0.24em;text-transform:uppercase;color:#168BFF',[{t:'Ebook Trading Terlengkap'}],0,0.1,45),
-    T(r,'left:80px;top:380px;font-size:300px;'+HD,[{t:'Mulai'}],920,0.3,14),
-    T(r,'left:80px;top:680px;font-size:300px;'+HD,[{t:'Baca',a:1}],920,0.7,14),
-    T(r,'left:80px;top:1100px;font-family:Sora,Inter,sans-serif;font-size:46px;font-weight:600;color:#6FBEFF',[{t:'trading-ebook.vercel.app'}],0,1.1,35)
+/* 7 · 27.5-30s · penutup */
+scene(27.5, (r) => {
+  const ft = A(r, 'left:80px;top:1830px;font-size:28px;font-weight:500;color:rgba(255,255,255,0.55);opacity:0', '© 2026 Trading Ebook. Hak cipta dilindungi.');
+  const ts = [
+    T(r, 'left:80px;top:280px;font-size:26px;font-weight:600;letter-spacing:0.24em;text-transform:uppercase;color:#168BFF', [{ t: 'Ebook Trading Terlengkap' }], 0, 0.1, 45),
+    T(r, 'left:80px;top:380px;font-size:300px;' + HD, [{ t: 'Mulai' }], 920, 0.3, 14),
+    T(r, 'left:80px;top:680px;font-size:300px;' + HD, [{ t: 'Baca', a: 1 }], 920, 0.7, 14),
+    T(r, 'left:80px;top:1100px;font-family:Sora,Inter,sans-serif;font-size:46px;font-weight:600;color:#6FBEFF', [{ t: 'trading-ebook.vercel.app' }], 0, 1.1, 35)
   ];
-
-  return (lt)=>{
-    ts.forEach((b)=>typeUpdate(b,lt));
-    ft.style.opacity=eo(seg(lt,1.4,0.4));
+  return (lt) => {
+    ts.forEach((b) => typeUpdate(b, lt));
+    ft.style.opacity = eo(seg(lt, 1.4, 0.4));
   };
 });
 
-/* ==================================================
-   SISTEM 6 TRANSISI BARU
-   ================================================== */
+/* ---------- overlay: light sweep, progress, fade out ---------- */
+const sweep = A(stage, 'left:0;top:-150px;width:340px;height:2200px;background:linear-gradient(90deg,rgba(22,139,255,0),rgba(130,205,255,0.55),rgba(22,139,255,0));mix-blend-mode:screen;opacity:0;pointer-events:none');
+const pb = A(stage, 'left:0;bottom:0;height:6px;width:0;background:#168BFF;box-shadow:0 0 20px #168BFF');
+const fo = A(stage, 'left:0;top:0;width:1080px;height:1920px;background:#000;opacity:0;pointer-events:none');
 
-/* Durasi tiap transisi dalam detik */
-const TRANSITION_DURATION=[
-  0.90, // 1 Shape Morph
-  0.70, // 2 Whip Pan
-  0.90, // 3 Iris Circle
-  0.90, // 4 Tile Reveal
-  1.00, // 5 Clock Wipe
-  0.90  // 6 Crossfade
-];
-
-/* Nama efek */
-const TRANSITION_NAMES=[
-  'Shape Morph',
-  'Whip Pan + Motion Blur',
-  'Iris Circle Reveal',
-  'Tile Reveal',
-  'Clock Wipe',
-  'Crossfade'
-];
-
-/* ---------- SVG clip untuk Tile Reveal ---------- */
-const SVGNS='http://www.w3.org/2000/svg';
-const tileSvg=document.createElementNS(SVGNS,'svg');
-tileSvg.setAttribute('width','0');
-tileSvg.setAttribute('height','0');
-tileSvg.style.position='absolute';
-tileSvg.style.pointerEvents='none';
-
-const tileDefs=document.createElementNS(SVGNS,'defs');
-const tileClip=document.createElementNS(SVGNS,'clipPath');
-tileClip.setAttribute('id','tileRevealClip');
-tileClip.setAttribute('clipPathUnits','userSpaceOnUse');
-
-const tilePath=document.createElementNS(SVGNS,'path');
-tilePath.setAttribute('fill-rule','nonzero');
-tileClip.appendChild(tilePath);
-tileDefs.appendChild(tileClip);
-tileSvg.appendChild(tileDefs);
-stage.appendChild(tileSvg);
-
-/* Urutan kotak Tile Reveal dibuat tetap agar konsisten */
-const TILE_COLS=8;
-const TILE_ROWS=14;
-const TILE_W=1080/TILE_COLS;
-const TILE_H=1920/TILE_ROWS;
-
-const tileOrder=Array.from(
-  {length:TILE_COLS*TILE_ROWS},
-  (_,i)=>i
-);
-
-{
-  const random=rng(2026);
-  for(let i=tileOrder.length-1;i>0;i--){
-    const j=Math.floor(random()*(i+1));
-    [tileOrder[i],tileOrder[j]]=[tileOrder[j],tileOrder[i]];
-  }
-}
-
-function updateTileReveal(p){
-  const count=Math.floor(clamp(p)*tileOrder.length);
-  let d='';
-
-  for(let i=0;i<count;i++){
-    const index=tileOrder[i];
-    const col=index%TILE_COLS;
-    const row=Math.floor(index/TILE_COLS);
-    const x=col*TILE_W;
-    const y=row*TILE_H;
-
-    d+='M'+x+' '+y+
-       'h'+(TILE_W+1)+
-       'v'+(TILE_H+1)+
-       'h-'+(TILE_W+1)+'Z ';
-  }
-
-  tilePath.setAttribute('d',d);
-}
-
-/* ---------- Shape Morph ---------- */
-const MORPH_START=[
-  [50,39],[61,44],[64,54],[57,64],
-  [43,64],[36,54],[39,44],[50,39]
-];
-
-const MORPH_END=[
-  [0,0],[50,0],[100,0],[100,50],
-  [100,100],[50,100],[0,100],[0,50]
-];
-
-function shapeMorph(p){
-  const e=eio(p);
-  const pts=MORPH_START.map((a,i)=>{
-    const b=MORPH_END[i];
-    return [
-      a[0]+(b[0]-a[0])*e,
-      a[1]+(b[1]-a[1])*e
-    ];
-  });
-
-  return 'polygon('+pts.map(v=>v[0]+'% '+v[1]+'%').join(',')+')';
-}
-
-/* ---------- Clock Wipe ---------- */
-function clockWipe(p){
-  const angle=-90+360*clamp(p);
-  const steps=Math.max(2,Math.ceil(90*p));
-  const points=['50% 50%'];
-
-  for(let i=0;i<=steps;i++){
-    const a=(-90+(angle+90)*i/steps)*Math.PI/180;
-    const x=50+150*Math.cos(a);
-    const y=50+150*Math.sin(a);
-    points.push(x+'% '+y+'%');
-  }
-
-  return 'polygon('+points.join(',')+')';
-}
-
-/* ---------- Pengaturan tampilan scene ---------- */
-function resetSceneStyle(root){
-  root.style.display='none';
-  root.style.opacity='1';
-  root.style.transform='none';
-  root.style.filter='none';
-  root.style.clipPath='none';
-  root.style.webkitClipPath='none';
-  root.classList.remove('transition-layer');
-}
-
-/* ---------- Mesin transisi ---------- */
-function applyTransition(oldScene,newScene,number,p){
-  const progress=eio(clamp(p));
-  const oldRoot=oldScene.root;
-  const newRoot=newScene.root;
-
-  oldRoot.style.display='block';
-  newRoot.style.display='block';
-
-  oldRoot.classList.add('transition-layer');
-  newRoot.classList.add('transition-layer');
-
-  oldRoot.style.clipPath='none';
-  newRoot.style.clipPath='none';
-  newRoot.style.webkitClipPath='none';
-
-  oldRoot.style.opacity='1';
-  newRoot.style.opacity='1';
-  oldRoot.style.filter='none';
-  newRoot.style.filter='none';
-  oldRoot.style.transform='none';
-  newRoot.style.transform='none';
-
-  switch(number){
-
-    /* 1. SHAPE MORPH TRANSITION */
-    case 1:{
-      newRoot.style.clipPath=shapeMorph(progress);
-      newRoot.style.webkitClipPath=shapeMorph(progress);
-      break;
-    }
-
-    /* 2. WHIP PAN + MOTION BLUR */
-    case 2:{
-      const e=eio(progress);
-      const blur=Math.sin(Math.PI*progress)*22;
-
-      oldRoot.style.transform='translateX('+(-1080*e)+'px) skewX('+(-10*(1-e))+'deg)';
-      oldRoot.style.filter='blur('+blur+'px)';
-
-      newRoot.style.transform='translateX('+(1080*(1-e))+'px) skewX('+(10*(1-e))+'deg)';
-      newRoot.style.filter='blur('+blur+'px)';
-      break;
-    }
-
-    /* 3. IRIS CIRCLE REVEAL */
-    case 3:{
-      const radius=150*progress;
-      const clip='circle('+radius+'% at 50% 50%)';
-      newRoot.style.clipPath=clip;
-      newRoot.style.webkitClipPath=clip;
-      break;
-    }
-
-    /* 4. TILE REVEAL */
-    case 4:{
-      updateTileReveal(progress);
-      newRoot.style.clipPath='url(#tileRevealClip)';
-      newRoot.style.webkitClipPath='url(#tileRevealClip)';
-      break;
-    }
-
-    /* 5. CLOCK WIPE */
-    case 5:{
-      const clip=clockWipe(progress);
-      newRoot.style.clipPath=clip;
-      newRoot.style.webkitClipPath=clip;
-      break;
-    }
-
-    /* 6. CROSSFADE */
-    case 6:{
-      oldRoot.style.opacity=String(1-progress);
-      newRoot.style.opacity=String(progress);
-      break;
-    }
-  }
-}
-
-/* ---------- Render utama ---------- */
-function renderAt(t){
-  t=clamp(t,0,DURATION);
-
+function renderAt(t) {
+  t = clamp(t, 0, DURATION);
   drawGlow(t);
-  ctx.clearRect(0,0,1080,1920);
+  ctx.clearRect(0, 0, 1080, 1920);
   drawParticles(t);
-  drawChart(t,chartAlpha(t));
-
-  /* Tentukan scene aktif */
-  let active=0;
-  for(let i=1;i<S.length;i++){
-    if(t>=S[i].start)active=i;
+  drawChart(t, chartAlpha(t));
+  S.forEach((s, i) => {
+    const next = S[i + 1], end = next ? next.start : DURATION, lt = t - s.start;
+    const hidden = lt < 0 || (next && t >= end);
+    s.root.style.display = hidden ? 'none' : 'block';
+    if (hidden) return;
+    const p = eio(lt / 0.7), x = next ? seg(t, end - 0.35, 0.35) : 0;
+    const sc = (1.05 - 0.05 * p) * (1 + 0.03 * x) * (1 + 0.02 * seg(lt, 0, end - s.start));
+    const bl = (1 - p) * 14 + x * 10;
+    s.root.style.opacity = (p * (1 - x)).toFixed(3);
+    s.root.style.transform = 'scale(' + sc.toFixed(4) + ')';
+    s.root.style.filter = bl > 0.3 ? 'blur(' + bl.toFixed(1) + 'px)' : 'none';
+    s.u(lt);
+  });
+  let sw = 0, sx = 0;
+  for (let i = 1; i < S.length; i++) {
+    const u = seg(t, S[i].start - 0.35, 0.9);
+    if (u > 0 && u < 1) { sw = Math.sin(Math.PI * u); sx = -500 + 1900 * eio(u); }
   }
-
-  /* Reset tampilan scene */
-  S.forEach((s)=>resetSceneStyle(s.root));
-
-  /* Periksa apakah sedang berada dalam transisi */
-  let transitionIndex=-1;
-  let transitionProgress=0;
-
-  if(active>0){
-    const start=S[active].start;
-    const duration=TRANSITION_DURATION[active-1];
-
-    if(t>=start&&t<start+duration){
-      transitionIndex=active-1;
-      transitionProgress=(t-start)/duration;
-    }
-  }
-
-  if(transitionIndex>=0){
-    const oldScene=S[transitionIndex];
-    const newScene=S[transitionIndex+1];
-
-    /* Render kedua scene selama transisi */
-    oldScene.u(t-oldScene.start);
-    newScene.u(t-newScene.start);
-
-    /* Terapkan efek transisi baru */
-    applyTransition(
-      oldScene,
-      newScene,
-      transitionIndex+1,
-      transitionProgress
-    );
-
-  }else{
-    /* Di luar transisi, hanya scene aktif yang tampil */
-    const current=S[active];
-    current.root.style.display='block';
-    current.root.style.opacity='1';
-    current.root.style.transform='none';
-    current.root.style.filter='none';
-    current.root.style.clipPath='none';
-    current.root.style.webkitClipPath='none';
-    current.root.classList.remove('transition-layer');
-
-    current.u(t-current.start);
-  }
-
-  /* Progress bar tetap berjalan */
-  pb.style.width=(1080*t/DURATION)+'px';
-
-  /* Fade out penutup tetap dipertahankan */
-  fo.style.opacity=seg(t,29.6,0.4);
+  sweep.style.opacity = sw.toFixed(3);
+  sweep.style.transform = 'translateX(' + sx + 'px) skewX(-18deg)';
+  pb.style.width = (1080 * t / DURATION) + 'px';
+  fo.style.opacity = seg(t, 29.6, 0.4);
 }
+window.renderAt = renderAt;
 
-window.renderAt=renderAt;
-
-/* ---------- Overlay progress dan outro ---------- */
-const pb=A(stage,'left:0;bottom:0;height:6px;width:0;background:#168BFF;box-shadow:0 0 20px #168BFF');
-const fo=A(stage,'left:0;top:0;width:1080px;height:1920px;background:#000;opacity:0;pointer-events:none');
-
-/* ---------- Responsive ---------- */
-function fitStage(){
-  if(CAPTURE){
-    stage.style.transform='none';
-    return;
-  }
-
-  const s=Math.min(innerWidth/1080,innerHeight/1920);
-  stage.style.transform='scale('+s+')';
-  stage.style.left=((innerWidth-1080*s)/2)+'px';
-  stage.style.top=((innerHeight-1920*s)/2)+'px';
+function fitStage() {
+  if (CAPTURE) { stage.style.transform = 'none'; return; }
+  const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+  stage.style.transform = 'scale(' + s + ')';
+  stage.style.left = ((innerWidth - 1080 * s) / 2) + 'px';
+  stage.style.top = ((innerHeight - 1920 * s) / 2) + 'px';
 }
+addEventListener('resize', fitStage);
 
-addEventListener('resize',fitStage);
-
-/* ---------- Inisialisasi ---------- */
-(async()=>{
+(async () => {
   fitStage();
-
-  try{
+  try {
     await Promise.all([
       document.fonts.load("700 100px 'Sora'"),
       document.fonts.load("600 40px 'Sora'"),
@@ -824,33 +403,21 @@ addEventListener('resize',fitStage);
       document.fonts.load('500 40px Inter')
     ]);
     await document.fonts.ready;
-  }catch(e){}
-
-  try{
-    const list=await(await fetch('/api/site-images')).json();
-    const hero=list.find((u)=>!/author/i.test(u));
-    if(hero)cat.src=hero;
-  }catch(e){}
-
-  if(cat&&cat.src&&!cat.complete){
-    await new Promise((res)=>{
-      cat.addEventListener('load',res);
-      cat.addEventListener('error',res);
-      setTimeout(res,10000);
-    });
+  } catch (e) {}
+  try {
+    const list = await (await fetch('/api/site-images')).json();
+    const hero = list.find((u) => !/author/i.test(u));
+    if (hero) cat.src = hero;
+  } catch (e) {}
+  if (cat && cat.src && !cat.complete) {
+    await new Promise((res) => { cat.addEventListener('load', res); cat.addEventListener('error', res); setTimeout(res, 10000); });
   }
-
   applyFits();
   renderAt(0);
-  window.__ready=true;
-
-  if(!CAPTURE){
-    const t0=performance.now();
-
-    (function loop(){
-      renderAt(((performance.now()-t0)/1000)%DURATION);
-      requestAnimationFrame(loop);
-    })();
+  window.__ready = true;
+  if (!CAPTURE) {
+    const t0 = performance.now();
+    (function loop() { renderAt(((performance.now() - t0) / 1000) % DURATION); requestAnimationFrame(loop); })();
   }
 })();
 </script>
