@@ -12,7 +12,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden}
 #stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;background:#050505;font-family:Inter,system-ui,sans-serif;color:#fff}
 #glow,#fx,#vig{position:absolute;left:0;top:0;width:1080px;height:1920px}
 #vig{background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 45%,rgba(0,0,0,0.7) 100%)}
-.scene{position:absolute;left:0;top:0;width:1080px;height:1920px}
+.scene{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden}
 </style>
 </head>
 <body>
@@ -44,7 +44,6 @@ function A(parent, css, html) {
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const CARET = '<span style="display:inline-block;width:0.06em;height:0.85em;margin-left:0.05em;vertical-align:-0.05em;background:#168BFF;box-shadow:0 0 16px #168BFF;-webkit-text-fill-color:initial"></span>';
 const R3 = rng(99);
-// efek mengetik: huruf muncul satu per satu (ritme sedikit acak), kursor biru berkedip
 function renderTyped(b, n, show) {
   let typed = '', rest = '', left = n;
   b.segs.forEach((s) => {
@@ -90,7 +89,7 @@ const ac = (t) => '<span style="' + AC + '">' + t + '</span>';
 const GLASS = 'background:linear-gradient(135deg,rgba(22,139,255,0.16),rgba(255,255,255,0.03));border:1px solid rgba(22,139,255,0.42);box-shadow:0 0 44px rgba(22,139,255,0.16);';
 const BTN = "background:#168BFF;color:#fff;font-family:'Sora',Inter,sans-serif;font-weight:600;border-radius:999px;box-shadow:0 0 60px rgba(22,139,255,0.65);opacity:0;transform-origin:0 50%;";
 
-/* ---------- lapisan latar: glow, partikel, candlestick ---------- */
+/* ---------- lapisan latar ---------- */
 const glow = document.createElement('div'); glow.id = 'glow'; stage.appendChild(glow);
 const cv = document.createElement('canvas'); cv.id = 'fx'; cv.width = 1080; cv.height = 1920; stage.appendChild(cv);
 const ctx = cv.getContext('2d');
@@ -190,7 +189,7 @@ function chartAlpha(t) {
   return CA[CA.length - 1][1];
 }
 
-/* ---------- scenes (latar transparan, di atas lapisan latar) ---------- */
+/* ---------- scenes ---------- */
 const S = [];
 let cat = null;
 function scene(start, build) {
@@ -219,7 +218,7 @@ scene(0, (r) => {
   };
 });
 
-/* 2 · 3-8s · hero + maskot */
+/* 2 · 3-8s */
 scene(3, (r) => {
   const halo = A(r, 'left:250px;top:1110px;width:800px;height:800px;border-radius:50%;background:radial-gradient(circle,rgba(22,139,255,0.5) 0%,rgba(22,139,255,0.18) 40%,rgba(22,139,255,0) 68%);display:none');
   const ring = A(r, 'left:330px;top:1190px;width:640px;height:640px;box-sizing:border-box;border-radius:50%;border:2px solid rgba(22,139,255,0.55);box-shadow:0 0 40px rgba(22,139,255,0.35);display:none');
@@ -248,7 +247,7 @@ scene(3, (r) => {
   };
 });
 
-/* 3 · 8-13.5s · Daftar Isi */
+/* 3 · 8-13.5s */
 scene(8, (r) => {
   const ttl = T(r, 'left:80px;top:130px;font-size:130px;' + HD, [{ t: 'Daftar ' }, { t: 'Isi', a: 1 }], 920, 0.3, 14);
   const bab = [
@@ -297,11 +296,10 @@ scene(13.5, (r) => {
   };
 });
 
-/* 5 · 17.5-23s · Tentang Penulis */
+/* 5 · 17.5-23s */
 scene(17.5, (r) => {
   const card = A(r, 'left:80px;top:720px;width:920px;box-sizing:border-box;padding:40px;border-radius:36px;line-height:1.5;opacity:0;' + GLASS);
   const cardTxt = A(card, 'position:relative;font-size:36px;font-weight:500;line-height:1.5;color:rgba(255,255,255,0.86)');
-  cardTxt.style.position = 'relative';
   const ts = [
     T(r, 'left:80px;top:240px;font-size:190px;' + HD, [{ t: 'Tentang' }], 920, 0.3, 15),
     T(r, 'left:80px;top:440px;font-size:190px;' + HD, [{ t: 'Penulis', a: 1 }], 920, 0.75, 15),
@@ -317,7 +315,7 @@ scene(17.5, (r) => {
   };
 });
 
-/* 6 · 23-27.5s · ryFX TRADES */
+/* 6 · 23-27.5s */
 scene(23, (r) => {
   const ts = [
     T(r, 'left:80px;top:280px;font-size:130px;' + HD, [{ t: 'Kunjungi' }], 920, 0.3, 18),
@@ -333,7 +331,7 @@ scene(23, (r) => {
   };
 });
 
-/* 7 · 27.5-30s · penutup */
+/* 7 · 27.5-30s */
 scene(27.5, (r) => {
   const ft = A(r, 'left:80px;top:1830px;font-size:28px;font-weight:500;color:rgba(255,255,255,0.55);opacity:0', '© 2026 Trading Ebook. Hak cipta dilindungi.');
   const ts = [
@@ -348,37 +346,238 @@ scene(27.5, (r) => {
   };
 });
 
-/* ---------- overlay: light sweep, progress, fade out ---------- */
-const sweep = A(stage, 'left:0;top:-150px;width:340px;height:2200px;background:linear-gradient(90deg,rgba(22,139,255,0),rgba(130,205,255,0.55),rgba(22,139,255,0));mix-blend-mode:screen;opacity:0;pointer-events:none');
-const pb = A(stage, 'left:0;bottom:0;height:6px;width:0;background:#168BFF;box-shadow:0 0 20px #168BFF');
-const fo = A(stage, 'left:0;top:0;width:1080px;height:1920px;background:#000;opacity:0;pointer-events:none');
+/* ---------- overlay: clipping masks untuk transisi baru, progress, fade out ---------- */
+const mask = A(stage, 'left:0;top:0;width:1080px;height:1920px;pointer-events:none;z-index:50');
 
+const pb = A(stage, 'left:0;bottom:0;height:6px;width:0;background:#168BFF;box-shadow:0 0 20px #168BFF;z-index:100');
+const fo = A(stage, 'left:0;top:0;width:1080px;height:1920px;background:#000;opacity:0;pointer-events:none;z-index:200');
+
+/* ---------- transisi logic ---------- */
+/* Kita membagi 6 transisi sesuai urutan: 
+   1. Shape Morph (0-3)
+   2. Whip Pan (3-8)
+   3. Iris Circle Reveal (8-13.5)
+   4. Tile Reveal (13.5-17.5)
+   5. Clock Wipe (17.5-23)
+   6. Crossfade (23-27.5) & (27.5-30 fallback)
+*/
+
+function applyTransition(t, i, s, next, end, lt) {
+  // reset transformasi default
+  s.root.style.clipPath = 'none';
+  s.root.style.transform = 'none';
+  s.root.style.filter = 'none';
+  s.root.style.opacity = '1';
+
+  if (!next) return; // scene terakhir, biarkan overlay fo yang menangani akhir
+
+  // Tentukan periode transisi: 0.8 detik sebelum scene berikutnya
+  const TRANS_DUR = 0.8;
+  const transStart = end - TRANS_DUR;
+  
+  if (t < transStart) return; // belum masuk fase transisi
+
+  // progress 0..1
+  const p = seg(t, transStart, TRANS_DUR);
+  const ease = eio(p);
+
+  // Tentukan transisi mana yang aktif berdasarkan index scene
+  if (i === 0) {
+    // 1. Shape Morph (border-radius berubah & scale)
+    // Scene sekarang akan "melumer" jadi blob lalu menghilang
+    const radius = 50 * ease; // 0% -> 50%
+    const sc = 1 - 0.15 * ease; // mengecil
+    s.root.style.borderRadius = radius + '%';
+    s.root.style.transform = 'scale(' + sc + ')';
+    s.root.style.opacity = 1 - ease;
+  } 
+  else if (i === 1) {
+    // 2. Whip Pan with Motion Blur (geser kiri + blur)
+    // Scene keluar ke kiri dengan blur
+    const x = -1200 * ease; 
+    s.root.style.transform = 'translateX(' + x + 'px)';
+    s.root.style.filter = 'blur(' + (12 * ease) + 'px)';
+    s.root.style.opacity = 1 - ease * 0.5; // memudar sedikit agar tidak terlalu kasar
+    // Scene berikutnya masuk dari kanan
+    next.root.style.transform = 'translateX(' + (1200 * (1 - ease)) + 'px)';
+    next.root.style.filter = 'blur(' + (12 * (1 - ease)) + 'px)';
+  }
+  else if (i === 2) {
+    // 3. Iris Circle Reveal (lingkaran membesar dari tengah)
+    // Scene lama tetap, scene baru di-reveal dengan clip-path circle
+    // Kita gunakan clip-path pada scene yang akan masuk (next)
+    // Karena urutan render S.forEach, kita perlu memanipulasi next root.
+    // Tapi agar mudah, kita overlay mask pada stage: buat lingkaran, lalu next di-clip.
+    // Alternatif: clip-path pada next.root
+    const radius = 100 * ease; // 0% -> 100%
+    next.root.style.clipPath = 'circle(' + radius + '% at 50% 50%)';
+    // scene lama memudar keluar sedikit
+    s.root.style.opacity = 1 - ease * 0.5;
+  }
+  else if (i === 3) {
+    // 4. Tile Reveal (grid kotak-kotak muncul acak)
+    // Karena complex, kita gunakan mask pattern dengan background gradient
+    // Kita buat 10x10 grid via CSS mask pada next.root
+    // Untuk performa, kita gunakan clip-path polygon? terlalu berat.
+    // Kita gunakan CSS mask-image dengan repeating-linear-gradient? 
+    // Alternatif: Buat 20 tile div overlay dengan background transparan yang menutupi scene lama,
+    // lalu tile tersebut menghilang satu per satu (staggered).
+    // Karena ini di dalam function, kita buat element overlay sementara.
+    // Agar tidak membuat DOM berulang, kita buat sekali di scene 3 (i=3) saat build.
+    // Solusi: simpan tile elemen di variabel global dan update opacity.
+    // Kita buat sekarang untuk kemudahan:
+    if (!s.tiles) {
+      s.tiles = [];
+      const cols = 4, rows = 5;
+      const tw = 1080 / cols, th = 1920 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const tile = A(s.root, 'left:' + (c * tw) + 'px;top:' + (r * th) + 'px;width:' + tw + 'px;height:' + th + 'px;background:#050505;z-index:10;opacity:0;pointer-events:none');
+          s.tiles.push({ el: tile, delay: (r * cols + c) * 0.02 });
+        }
+      }
+    }
+    // animasi tile: muncul menutupi scene lama lalu menghilang? 
+    // Lebih baik tile menutupi scene lama, lalu tile tersebut memudar satu per satu, 
+    // sehingga scene baru terlihat.
+    // Atau scene lama di-cover tile lalu tile dihapus.
+    // Kita pilih: tile hitam menutupi scene lama (s.root), lalu tile menghilang (opacity 0) dengan stagger.
+    // Efek: scene lama hilang perlahan per tile, scene baru muncul di belakang.
+    // Karena next.root sudah ada di DOM di atas s.root, kita perlu menata z-index.
+    // Kita pastikan next.root berada di bawah tile, tapi di atas s.root.
+    // Sebenarnya next.root dibuat setelah s.root, jadi sudah di atas.
+    // Tile kita taruh di dalam s.root (z-index 10) akan menutupi s.root tapi tidak next.root.
+    // Agar tile menutupi next juga sementara, kita taruh tile di stage dengan z-index tinggi.
+    // Kita buat tile global sekali.
+    if (!window.__tiles) {
+      window.__tiles = [];
+      const cols = 4, rows = 5;
+      const tw = 1080 / cols, th = 1920 / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const tile = A(stage, 'left:' + (c * tw) + 'px;top:' + (r * th) + 'px;width:' + tw + 'px;height:' + th + 'px;background:#050505;z-index:60;opacity:0;pointer-events:none');
+          window.__tiles.push({ el: tile, delay: (r * cols + c) * 0.02 });
+        }
+      }
+    }
+    // Update opasitas tile
+    // Saat p=0, tile opacity 1 (menutupi semua)
+    // Saat p=1, tile opacity 0 (menghilang)
+    // Kita animasikan per tile dengan delay
+    // Tile delay: tile muncul di p=0 (opacity 1) lalu menghilang stagger.
+    // Karena kita ingin reveal, tile mulai opasitas 1 lalu turun ke 0.
+    // Kita hitung progress per tile:
+    window.__tiles.forEach((tile, idx) => {
+      const localP = clamp((p - tile.delay) / (1 - tile.delay));
+      // tile opacity 1 saat localP=0, 0 saat localP=1
+      tile.el.style.opacity = 1 - localP;
+    });
+    // Karena tile ada di stage, kita juga perlu menyembunyikan scene lama secara bertahap?
+    // Tile menutupi semua, lalu menghilang reveal next.
+    // Scene lama tidak perlu diubah, karena tertutup tile.
+    // Namun saat tile menghilang, scene lama masih terlihat di belakang next?
+    // Next berada di atas scene lama (urutan DOM). Jadi next menutupi scene lama.
+    // Saat tile menghilang, next terlihat. Scene lama tidak terlihat karena tertutup next.
+    // Tapi ada masalah: next.root memiliki opacity default 1? 
+    // Di renderAt, s.root.style.opacity di-set berdasarkan p? 
+    // Kita override di sini.
+    // Kita perlu memastikan next.root opacity 1.
+    next.root.style.opacity = 1;
+    // dan scene lama opacity 1 (tapi tertutup)
+    s.root.style.opacity = 1;
+    // Reset tile setelah transisi selesai? 
+    // Kita biarkan, nanti di renderAt berikutnya tile di-update lagi.
+    // Tapi jika t > end, tile harus opacity 0.
+    // Karena kita hanya update tile saat transisi, kita perlu reset manual.
+    // Kita tambahkan reset di renderAt untuk tile saat tidak transisi.
+    // Namun karena tile global, kita perlu handle reset.
+    // Kita tambahkan logika di renderAt: jika tidak ada transisi aktif, set semua tile opacity 0.
+  }
+  else if (i === 4) {
+    // 5. Clock Wipe (jarum jam berputar)
+    // Kita gunakan clip-path pada next.root dengan polygon yang berputar.
+    // Ini agak berat, tapi bisa.
+    // Alternatif: conic-gradient mask.
+    // Kita gunakan CSS mask dengan conic-gradient pada next.root.
+    // Sayangnya mask-image conic-gradient tidak didukung universal untuk clip.
+    // Kita gunakan pendekatan clip-path polygon dengan 3 titik: center, dan dua titik di lingkaran.
+    // Sudut berputar dari -90deg ke 270deg.
+    const angle = -90 + 360 * ease;
+    const rad = angle * Math.PI / 180;
+    // Titik pusat 540, 960
+    // Titik 1: center
+    // Titik 2: center + R * cos(rad), center + R * sin(rad)
+    // Titik 3: center + R * cos(rad - 0.001), ... (untuk membuat area)
+    // Ini tidak akan membentuk area yang benar karena polygon butuh urutan titik.
+    // Kita gunakan pendekatan sederhana: gunakan clip-path: circle dengan animasi?
+    // Atau gunakan mask dengan conic-gradient yang di-support modern browser.
+    // Kita coba conic-gradient mask:
+    // -webkit-mask-image: conic-gradient(from -90deg, #000 0deg, #000 Xdeg, transparent Xdeg);
+    // X = 360 * ease
+    // Ini didukung di Chrome, Safari, Firefox modern.
+    const deg = 360 * ease;
+    next.root.style.webkitMaskImage = 'conic-gradient(from -90deg, #000 ' + deg + 'deg, transparent ' + deg + 'deg)';
+    next.root.style.maskImage = 'conic-gradient(from -90deg, #000 ' + deg + 'deg, transparent ' + deg + 'deg)';
+    // scene lama memudar
+    s.root.style.opacity = 1 - ease * 0.3;
+  }
+  else if (i === 5) {
+    // 6. Crossfade
+    // Scene lama memudar keluar, scene baru muncul
+    s.root.style.opacity = 1 - ease;
+    next.root.style.opacity = ease;
+  }
+}
+
+/* ---------- render utama ---------- */
 function renderAt(t) {
   t = clamp(t, 0, DURATION);
   drawGlow(t);
   ctx.clearRect(0, 0, 1080, 1920);
   drawParticles(t);
   drawChart(t, chartAlpha(t));
+
+  // Reset state transisi
+  let transActive = false;
+
   S.forEach((s, i) => {
     const next = S[i + 1], end = next ? next.start : DURATION, lt = t - s.start;
     const hidden = lt < 0 || (next && t >= end);
     s.root.style.display = hidden ? 'none' : 'block';
     if (hidden) return;
-    const p = eio(lt / 0.7), x = next ? seg(t, end - 0.35, 0.35) : 0;
-    const sc = (1.05 - 0.05 * p) * (1 + 0.03 * x) * (1 + 0.02 * seg(lt, 0, end - s.start));
-    const bl = (1 - p) * 14 + x * 10;
-    s.root.style.opacity = (p * (1 - x)).toFixed(3);
-    s.root.style.transform = 'scale(' + sc.toFixed(4) + ')';
-    s.root.style.filter = bl > 0.3 ? 'blur(' + bl.toFixed(1) + 'px)' : 'none';
+
+    // Update animasi dalam scene (typing, dll)
     s.u(lt);
+
+    // Reset default style (akan di-override oleh applyTransition)
+    s.root.style.clipPath = 'none';
+    s.root.style.webkitMaskImage = 'none';
+    s.root.style.maskImage = 'none';
+    s.root.style.transform = 'none';
+    s.root.style.filter = 'none';
+    s.root.style.borderRadius = '0';
+    // opacity default 1, tapi kita set di bawah
+    s.root.style.opacity = '1';
+
+    // Cek transisi
+    if (next) {
+      const TRANS_DUR = 0.8;
+      const transStart = end - TRANS_DUR;
+      if (t >= transStart) {
+        transActive = true;
+        applyTransition(t, i, s, next, end, lt);
+      }
+    }
   });
-  let sw = 0, sx = 0;
-  for (let i = 1; i < S.length; i++) {
-    const u = seg(t, S[i].start - 0.35, 0.9);
-    if (u > 0 && u < 1) { sw = Math.sin(Math.PI * u); sx = -500 + 1900 * eio(u); }
+
+  // Reset tile jika tidak ada transisi tile aktif
+  if (!transActive && window.__tiles) {
+    window.__tiles.forEach((tile) => { tile.el.style.opacity = 0; });
   }
-  sweep.style.opacity = sw.toFixed(3);
-  sweep.style.transform = 'translateX(' + sx + 'px) skewX(-18deg)';
+
+  // pastikan scene yang belum mulai tidak terlihat
+  // (sudah ditangani hidden)
+
   pb.style.width = (1080 * t / DURATION) + 'px';
   fo.style.opacity = seg(t, 29.6, 0.4);
 }
